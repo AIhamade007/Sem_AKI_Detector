@@ -1,0 +1,776 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AKI Clinical Dashboard -- ICU Monitor</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+</head>
+<body>
+
+<div class="app-wrapper">
+  <header class="topbar">
+    <span class="vital-pulse"></span>
+    <span class="topbar-brand">
+      AKI Sentinel
+      <small>ICU Monitor -- Real-Time</small>
+    </span>
+    <span style="flex:1"></span>
+    <span style="font-size:0.75rem;color:#4a5a75;" id="clockDisplay"></span>
+  </header>
+
+  <ul class="nav nav-tabs" id="mainTabs" role="tablist">
+    <li class="nav-item" role="presentation">
+      <button class="nav-link active" id="census-tab" data-bs-toggle="tab" data-bs-target="#census" type="button" role="tab">Patient Census</button>
+    </li>
+    <li class="nav-item" role="presentation">
+      <button class="nav-link" id="predictor-tab" data-bs-toggle="tab" data-bs-target="#predictor" type="button" role="tab">AKI Predictor</button>
+    </li>
+  </ul>
+
+  <div class="tab-content">
+
+    <div class="tab-pane fade show active" id="census" role="tabpanel">
+      <div class="main-area">
+
+        <div id="alertBanner" class="alert-banner low">
+          <span class="alert-icon">[OK]</span>
+          <div>
+            Patient Stable -- No AKI Criteria Met
+            <span class="alert-sub">No clinical intervention required at this time.</span>
+          </div>
+        </div>
+
+        <div class="card-clinical">
+          <div class="info-grid">
+            <div>
+              <div class="card-label">Patient ID</div>
+              <div class="card-value" id="displayPID">--</div>
+            </div>
+            <div>
+              <div class="card-label">Baseline Cr</div>
+              <div class="card-value" id="displayBaseline">--</div>
+            </div>
+            <div>
+              <div class="card-label">Infection Status</div>
+              <div><span class="badge-infection negative" id="displayInfection">No Active Infection</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card-clinical">
+          <div class="card-label" style="margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;">
+            <span>Patient Census</span>
+            <span id="patientCount" style="font-size:0.75rem;color:#5a6f90;font-weight:400;">Loading...</span>
+          </div>
+          <div style="margin-bottom:12px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
+            <input type="text" class="predictor-input" id="filterInput" placeholder="Search by ID or name..." style="max-width:280px;">
+            <div style="display:flex;gap:4px;align-items:center;">
+              <span style="font-size:0.7rem;text-transform:uppercase;letter-spacing:0.5px;color:#5a6f90;margin-right:4px;">Risk:</span>
+              <button class="filter-chip active" data-filter="risk" data-value="All">All</button>
+              <button class="filter-chip" data-filter="risk" data-value="High">High</button>
+              <button class="filter-chip" data-filter="risk" data-value="Medium">Medium</button>
+              <button class="filter-chip" data-filter="risk" data-value="Low">Low</button>
+            </div>
+            <div style="display:flex;gap:4px;align-items:center;">
+              <span style="font-size:0.7rem;text-transform:uppercase;letter-spacing:0.5px;color:#5a6f90;margin-right:4px;">Infection:</span>
+              <button class="filter-chip active" data-filter="infection" data-value="All">All</button>
+              <button class="filter-chip" data-filter="infection" data-value="Yes">Yes</button>
+              <button class="filter-chip" data-filter="infection" data-value="No">No</button>
+            </div>
+          </div>
+          <table class="patient-table">
+            <thead>
+              <tr>
+                <th data-sort="id" class="sortable">Patient ID <span class="sort-arrow"></span></th>
+                <th data-sort="name" class="sortable">Name <span class="sort-arrow"></span></th>
+                <th data-sort="risk" class="sortable">Risk Level <span class="sort-arrow"></span></th>
+                <th data-sort="infection" class="sortable">Infection <span class="sort-arrow"></span></th>
+                <th data-sort="readings" class="sortable">Readings <span class="sort-arrow"></span></th>
+                <th data-sort="baselineCr" class="sortable">Baseline Cr <span class="sort-arrow"></span></th>
+                <th data-sort="latestCr" class="sortable">Latest Cr <span class="sort-arrow"></span></th>
+              </tr>
+            </thead>
+            <tbody id="patientTableBody"></tbody>
+          </table>
+        </div>
+
+      </div>
+    </div>
+
+    <div class="tab-pane fade" id="predictor" role="tabpanel">
+      <div class="main-area">
+
+        <div class="card-clinical">
+          <div class="card-label">Manual AKI Predictor -- KDIGO Risk Assessment</div>
+          <div class="row g-3">
+            <div class="col-6 col-md-3">
+              <label style="font-size:0.75rem;color:#5a6f90;margin-bottom:4px;display:block;">Baseline Creatinine (mg/dL)</label>
+              <input type="number" step="0.01" min="0" class="predictor-input" id="inputBaseline" placeholder="e.g. 1.0">
+            </div>
+            <div class="col-6 col-md-3">
+              <label style="font-size:0.75rem;color:#5a6f90;margin-bottom:4px;display:block;">Current Creatinine (mg/dL)</label>
+              <input type="number" step="0.01" min="0" class="predictor-input" id="inputCurrent" placeholder="e.g. 1.3">
+            </div>
+            <div class="col-6 col-md-3">
+              <label style="font-size:0.75rem;color:#5a6f90;margin-bottom:4px;display:block;">Urine Output (mL/kg/hr)</label>
+              <input type="number" step="0.1" min="0" class="predictor-input" id="inputUrine" placeholder="e.g. 0.5">
+            </div>
+            <div class="col-6 col-md-3 d-flex align-items-end" style="padding-bottom:4px;">
+              <label style="font-size:0.75rem;color:#5a6f90;display:flex;align-items:center;gap:8px;cursor:pointer;">
+                <input type="checkbox" class="predictor-check" id="inputSepsis">
+                Active Sepsis
+              </label>
+            </div>
+          </div>
+          <div id="predictorResult" class="predictor-result low" style="display:none;">
+            <div id="predictorLabel">Low Risk</div>
+            <div class="explanation" id="predictorExplanation">No KDIGO criteria met.</div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- Chart Modal -->
+<div class="modal fade" id="patientModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-centered">
+    <div class="modal-content" style="background:#111b2e;border:1px solid #1a2740;color:#d0d8e8;">
+      <div class="modal-header" style="border-bottom:1px solid #1a2740;padding:16px 20px;">
+        <div>
+          <div style="font-size:0.75rem;color:#5a6f90;">Patient Details</div>
+          <div style="font-size:1.1rem;font-weight:700;" id="modalPatientTitle">--</div>
+        </div>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" style="padding:20px;">
+        <div id="modalAlertBanner" class="alert-banner low" style="margin-bottom:16px;"></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:16px;">
+            <div>
+              <div style="font-size:0.68rem;text-transform:uppercase;letter-spacing:1px;color:#5a6f90;margin-bottom:4px;">Patient ID</div>
+              <div style="font-size:1rem;font-weight:600;" id="modalPID">--</div>
+            </div>
+            <div>
+              <div style="font-size:0.68rem;text-transform:uppercase;letter-spacing:1px;color:#5a6f90;margin-bottom:4px;">Baseline Cr</div>
+              <div style="font-size:1rem;font-weight:600;color:#b0c0d8;" id="modalBaseline">--</div>
+            </div>
+            <div>
+              <div style="font-size:0.68rem;text-transform:uppercase;letter-spacing:1px;color:#5a6f90;margin-bottom:4px;">Infection Status</div>
+              <div><span class="badge-infection negative" id="modalInfection">No Active Infection</span></div>
+            </div>
+        </div>
+        <div style="font-size:0.68rem;text-transform:uppercase;letter-spacing:1px;color:#5a6f90;margin-bottom:8px;">Creatinine Trend</div>
+        <div style="display:flex;gap:16px;">
+          <div class="chart-wrapper" style="height:300px;flex:1;min-width:0;">
+            <canvas id="modalChart"></canvas>
+          </div>
+          <textarea id="modalDataSummary" readonly spellcheck="false" style="flex:0 0 300px;height:300px;resize:none;background:#0a0f1a;border:1px solid #1a2740;border-radius:6px;color:#b0c0d8;font-size:0.75rem;font-family:'Consolas','Courier New',monospace;padding:10px;line-height:1.5;outline:none;"></textarea>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<script>
+  // ============================================================
+  // 1. BUILD PATIENTS FROM API
+  // ============================================================
+  // /api/patients/summary returns:
+  // [{"i":sid, "n":"Patient X","f":bool, "c":count,
+  //   "t":[{"t":"CHARTTIME","v":value},...],
+  //   "risk":"High|Medium|Low","delta":float,"pointRisks":["Low","High",...]}]
+  const MAX_CHART_POINTS = 20;
+
+  function buildPatientsFromJSON(data) {
+    const patients = {};
+
+    data.forEach(function(entry) {
+      var rawTimeline = entry.t;
+      var rawRisks = entry.pointRisks || [];
+
+      // sort chronologically and align pointRisks
+      var indices = rawTimeline.map(function(_, i) { return i; });
+      indices.sort(function(a, b) { return rawTimeline[a].t < rawTimeline[b].t ? -1 : rawTimeline[a].t > rawTimeline[b].t ? 1 : 0; });
+      var sortedTimeline = indices.map(function(i) { return rawTimeline[i]; });
+      var sortedRisks = indices.map(function(i) { return rawRisks[i]; });
+
+      // aggregate same-minute readings by median, use risk of last reading in group
+      var minuteMap = {};
+      var minuteRisk = {};
+      sortedTimeline.forEach(function(pt, i) {
+        var minKey = pt.t.substring(0, 16);
+        if (!minuteMap[minKey]) minuteMap[minKey] = [];
+        minuteMap[minKey].push(pt.v);
+        minuteRisk[minKey] = sortedRisks[i];
+      });
+
+      var minuteKeys = Object.keys(minuteMap).sort();
+      var timeline = minuteKeys.map(function(minKey) {
+        var vals = minuteMap[minKey].sort(function(a, b) { return a - b; });
+        var mid = Math.floor(vals.length / 2);
+        var median = vals.length % 2 === 0 ? (vals[mid - 1] + vals[mid]) / 2 : vals[mid];
+        return { date: new Date(minKey.replace(' ', 'T')), creatinine: Math.round(median * 100) / 100 };
+      });
+      var fullPointRisks = minuteKeys.map(function(minKey) { return minuteRisk[minKey]; });
+
+      // sample for chart
+      var chartTimeline = timeline;
+      var chartPointRisks = fullPointRisks;
+      if (timeline.length > MAX_CHART_POINTS) {
+        chartTimeline = [];
+        chartPointRisks = [];
+        var step = (timeline.length - 1) / (MAX_CHART_POINTS - 1);
+        for (var i = 0; i < MAX_CHART_POINTS; i++) {
+          var idx = Math.round(i * step);
+          chartTimeline.push(timeline[idx]);
+          chartPointRisks.push(fullPointRisks[idx]);
+        }
+      }
+
+      var pid = 'P' + entry.i;
+      patients[pid] = {
+        name: entry.n,
+        active_infection: entry.f,
+        risk_level: entry.risk,
+        delta: entry.delta,
+        timeline: chartTimeline,
+        pointRisks: chartPointRisks,
+        allTimeline: timeline,
+        allPointRisks: fullPointRisks,
+        readingCount: entry.c,
+        firstCr: timeline[0].creatinine,
+        lastCr: timeline[timeline.length - 1].creatinine
+      };
+    });
+
+    return patients;
+  }
+
+  // ============================================================
+  // 1b. PARSE CSV DATA INTO API FORMAT
+  // ============================================================
+  function parseCSVtoAPIFormat(csvText) {
+    var lines = csvText.replace(/\r/g, '').trim().split('\n');
+    var header = lines[0].split(',');
+    var sidIdx = header.indexOf('SUBJECT_ID');
+    var timeIdx = header.indexOf('CHARTTIME');
+    var valIdx = header.indexOf('VALUENUM');
+
+    var groups = {};
+    for (var i = 1; i < lines.length; i++) {
+      var cols = lines[i].split(',');
+      var sid = cols[sidIdx];
+      var time = cols[timeIdx];
+      var val = parseFloat(cols[valIdx]);
+      if (isNaN(val)) continue;
+      if (!groups[sid]) groups[sid] = [];
+      groups[sid].push({ t: time, v: val });
+    }
+
+    var result = [];
+    var sids = Object.keys(groups);
+    for (var k = 0; k < sids.length; k++) {
+      var sid = sids[k];
+      var readings = groups[sid];
+
+      if (readings.length === 0) continue;
+
+      readings.sort(function(a, b) { return a.t < b.t ? -1 : a.t > b.t ? 1 : 0; });
+
+      var MS_PER_48H = 48 * 60 * 60 * 1000;
+      var timestamps = readings.map(function(r) { return new Date(r.t.replace(' ', 'T')).getTime(); });
+      var maxDelta = 0;
+      var pointRisks = readings.map(function(r, i) {
+        var curVal = r.v;
+        var curTime = timestamps[i];
+        var windowMin = curVal;
+        for (var j = i; j >= 0; j--) {
+          if (curTime - timestamps[j] > MS_PER_48H) break;
+          if (readings[j].v < windowMin) windowMin = readings[j].v;
+        }
+        var d = curVal - windowMin;
+        if (d > maxDelta) maxDelta = d;
+        if (d >= 0.3) return 'High';
+        if (d >= 0.15) return 'Medium';
+        return 'Low';
+      });
+
+      var risk = 'Low';
+      if (maxDelta >= 0.3) risk = 'High';
+      else if (maxDelta >= 0.15) risk = 'Medium';
+
+      result.push({
+        i: parseInt(sid, 10),
+        n: 'Subject ' + sid,
+        f: false,
+        c: readings.length,
+        t: readings,
+        risk: risk,
+        delta: Math.round(maxDelta * 100) / 100,
+        pointRisks: pointRisks
+      });
+    }
+
+    return result;
+  }
+
+  // ============================================================
+  // 2. STATE & DOM REFS
+  // ============================================================
+  let selectedPatientId = null;
+  let modalChartInstance = null;
+  let patients = {};
+  let sortColumn = 'risk';
+  let sortDirection = 'asc';
+  let filterText = '';
+  let filterRisk = 'All';
+  let filterInfection = 'All';
+
+  const $ = (id) => document.getElementById(id);
+  const tableBody = $('patientTableBody');
+  const alertBanner = $('alertBanner');
+  const displayPID = $('displayPID');
+  const displayBaseline = $('displayBaseline');
+  const displayInfection = $('displayInfection');
+  const patientCount = $('patientCount');
+  const filterInput = $('filterInput');
+  const inputBaseline = $('inputBaseline');
+  const inputCurrent = $('inputCurrent');
+  const inputUrine = $('inputUrine');
+  const inputSepsis = $('inputSepsis');
+  const predictorResult = $('predictorResult');
+  const predictorLabel = $('predictorLabel');
+  const predictorExplanation = $('predictorExplanation');
+  const modalCanvas = $('modalChart');
+  const modalAlertBanner = $('modalAlertBanner');
+  const modalPID = $('modalPID');
+  const modalBaseline = $('modalBaseline');
+  const modalInfection = $('modalInfection');
+  const modalPatientTitle = $('modalPatientTitle');
+  const modalDataSummary = $('modalDataSummary');
+
+  // ============================================================
+  // 4. TABLE RENDER
+  // ============================================================
+  function getSortValue(pid, col) {
+    const p = patients[pid];
+    switch (col) {
+      case 'id': return pid;
+      case 'name': return p.name;
+      case 'risk': return { High: 0, Medium: 1, Low: 2 }[p.risk_level];
+      case 'infection': return p.active_infection ? 1 : 0;
+      case 'readings': return p.readingCount;
+      case 'baselineCr': return p.firstCr;
+      case 'latestCr': return p.lastCr;
+      default: return 0;
+    }
+  }
+
+  function renderTable() {
+    var pids = Object.keys(patients);
+    var filter = filterText.toLowerCase().trim();
+
+    // filter by text
+    if (filter) {
+      pids = pids.filter(function(pid) {
+        return pid.toLowerCase().indexOf(filter) !== -1 || patients[pid].name.toLowerCase().indexOf(filter) !== -1;
+      });
+    }
+
+    // filter by risk level
+    if (filterRisk !== 'All') {
+      pids = pids.filter(function(pid) { return patients[pid].risk_level === filterRisk; });
+    }
+
+    // filter by infection
+    if (filterInfection !== 'All') {
+      pids = pids.filter(function(pid) {
+        return filterInfection === 'Yes' ? patients[pid].active_infection : !patients[pid].active_infection;
+      });
+    }
+
+    // sort
+    var dir = sortDirection === 'asc' ? 1 : -1;
+    pids.sort(function(a, b) {
+      var va = getSortValue(a, sortColumn);
+      var vb = getSortValue(b, sortColumn);
+      if (typeof va === 'string') {
+        return va.localeCompare(vb) * dir;
+      }
+      return (va - vb) * dir;
+    });
+
+    tableBody.innerHTML = '';
+    pids.forEach(function(pid) {
+      var p = patients[pid];
+      var tr = document.createElement('tr');
+      tr.className = 'patient-row' + (pid === selectedPatientId ? ' selected' : '');
+      tr.dataset.pid = pid;
+      tr.innerHTML =
+        '<td><span style="font-weight:600;">' + pid + '</span></td>' +
+        '<td>' + p.name + '</td>' +
+        '<td><span class="badge-risk ' + p.risk_level.toLowerCase() + '">' + p.risk_level + '</span></td>' +
+        '<td><span class="badge-infection ' + (p.active_infection ? 'positive' : 'negative') + '">' + (p.active_infection ? 'Active' : 'None') + '</span></td>' +
+        '<td>' + p.readingCount + '</td>' +
+        '<td style="font-weight:600;color:#8a9ab0;">' + p.firstCr.toFixed(2) + '</td>' +
+        '<td style="font-weight:600;">' + p.lastCr.toFixed(2) + '</td>';
+      tr.addEventListener('click', function() {
+        selectPatient(pid);
+        openModal(pid);
+      });
+      tableBody.appendChild(tr);
+    });
+
+    patientCount.textContent = pids.length + ' patients';
+
+    // update sort arrows
+    document.querySelectorAll('.sortable').forEach(function(th) {
+      var arrow = th.querySelector('.sort-arrow');
+      if (!arrow) return;
+      if (th.dataset.sort === sortColumn) {
+        arrow.textContent = sortDirection === 'asc' ? ' ^' : ' v';
+        arrow.className = 'sort-arrow active';
+      } else {
+        arrow.textContent = '';
+        arrow.className = 'sort-arrow';
+      }
+    });
+  }
+
+  // ============================================================
+  // 5. SELECT PATIENT
+  // ============================================================
+  function selectPatient(pid) {
+    selectedPatientId = pid;
+    const p = patients[pid];
+
+    document.querySelectorAll('.patient-row').forEach(r => r.classList.toggle('selected', r.dataset.pid === pid));
+
+    displayPID.textContent = pid;
+    displayBaseline.textContent = p.firstCr.toFixed(2) + ' mg/dL';
+
+    if (p.active_infection) {
+      displayInfection.textContent = 'Active Infection';
+      displayInfection.className = 'badge-infection positive';
+    } else {
+      displayInfection.textContent = 'No Active Infection';
+      displayInfection.className = 'badge-infection negative';
+    }
+
+    const bannerConfig = {
+      High: { cls: 'high', icon: '[!]', title: 'KDIGO Stage 1 Criteria Met -- Immediate Attention Required', sub: `Max 48h Cr rise of ${p.delta.toFixed(2)} mg/dL. Consider nephrology consultation.` },
+      Medium: { cls: 'medium', icon: '[~]', title: 'Elevated Risk -- Monitor Closely', sub: `Max 48h Cr rise of ${p.delta.toFixed(2)} mg/dL with possible infection. Close monitoring advised.` },
+      Low: { cls: 'low', icon: '[OK]', title: 'Patient Stable -- No AKI Criteria Met', sub: `Max 48h Cr change of ${p.delta.toFixed(2)} mg/dL. No clinical intervention required.` }
+    };
+    const cfg = bannerConfig[p.risk_level] || bannerConfig.Low;
+    alertBanner.className = 'alert-banner ' + cfg.cls;
+    alertBanner.innerHTML = '<span class="alert-icon">' + cfg.icon + '</span><div>' + cfg.title + '<span class="alert-sub">' + cfg.sub + '</span></div>';
+
+  }
+
+  // ============================================================
+  // 6. MODAL CHART
+  // ============================================================
+  function openModal(pid) {
+    console.log('[DIAG] openModal called with pid:', pid);
+    try {
+      var p = patients[pid];
+      if (!p) { console.error('[DIAG] Patient not found:', pid); return; }
+      console.log('[DIAG] opened patient:', p.name, 'risk:', p.risk_level);
+      modalPatientTitle.textContent = p.name + ' (' + pid + ')';
+
+      var bannerConfig = {
+        High: { cls: 'high', icon: '[!]', title: 'KDIGO Stage 1 Criteria Met -- Immediate Attention Required', sub: 'Max 48h Cr rise of ' + p.delta.toFixed(2) + ' mg/dL. Consider nephrology consultation.' },
+        Medium: { cls: 'medium', icon: '[~]', title: 'Elevated Risk -- Monitor Closely', sub: 'Max 48h Cr rise of ' + p.delta.toFixed(2) + ' mg/dL with possible infection. Close monitoring advised.' },
+        Low: { cls: 'low', icon: '[OK]', title: 'Patient Stable -- No AKI Criteria Met', sub: 'Max 48h Cr change of ' + p.delta.toFixed(2) + ' mg/dL. No clinical intervention required.' }
+      };
+      var cfg = bannerConfig[p.risk_level] || bannerConfig.Low;
+      modalAlertBanner.className = 'alert-banner ' + cfg.cls;
+      modalAlertBanner.innerHTML = '<span class="alert-icon">' + cfg.icon + '</span><div>' + cfg.title + '<span class="alert-sub">' + cfg.sub + '</span></div>';
+
+      modalPID.textContent = pid;
+      modalBaseline.textContent = (p.firstCr !== undefined && isFinite(p.firstCr) ? p.firstCr.toFixed(2) : '--') + ' mg/dL';
+
+      if (p.active_infection) {
+        modalInfection.textContent = 'Active Infection';
+        modalInfection.className = 'badge-infection positive';
+      } else {
+        modalInfection.textContent = 'No Active Infection';
+        modalInfection.className = 'badge-infection negative';
+      }
+
+      renderModalChart(p.timeline || [], p.pointRisks || []);
+      renderDataSummary(p);
+    } catch (e) {
+      console.error('Error opening modal for', pid, e);
+    }
+
+    var modal = new bootstrap.Modal(document.getElementById('patientModal'));
+    modal.show();
+  }
+
+  function renderModalChart(timeline, pointRisks) {
+    if (modalChartInstance) {
+      modalChartInstance.destroy();
+      modalChartInstance = null;
+    }
+
+    var colors = { High: '#ef5350', Medium: '#ffa726', Low: '#66bb6a' };
+    var defaultColor = '#66bb6a';
+
+    var pointColors = pointRisks.map(function(r) { return colors[r] || defaultColor; });
+
+    try {
+      modalChartInstance = new Chart(modalCanvas, {
+        type: 'line',
+        data: {
+          labels: timeline.map(function(d) {
+            var dt = d.date;
+            if (!dt || isNaN(dt.getTime())) return '--';
+            return (dt.getMonth() + 1) + '/' + dt.getDate();
+          }),
+          datasets: [{
+            label: 'Creatinine (mg/dL)',
+            data: timeline.map(function(d) { return d.creatinine; }),
+            borderColor: defaultColor,
+            backgroundColor: defaultColor + '20',
+            borderWidth: 2.5,
+            segment: {
+              borderColor: function(ctx) {
+                return colors[pointRisks[ctx.p1DataIndex]] || defaultColor;
+              },
+              backgroundColor: function(ctx) {
+                return (colors[pointRisks[ctx.p1DataIndex]] || defaultColor) + '20';
+              }
+            },
+            pointBackgroundColor: pointColors,
+            pointBorderColor: '#0a0f1a',
+            pointBorderWidth: 1.5,
+            pointRadius: 4,
+            pointHoverRadius: 6,
+            tension: 0.3,
+            fill: true
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { ticks: { color: '#6a7fa0', font: { size: 10 } }, grid: { color: '#1a2740' } },
+            y: { beginAtZero: false, ticks: { color: '#6a7fa0', font: { size: 10 } }, grid: { color: '#1a2740' } }
+          }
+        }
+      });
+    } catch (e) {
+      console.error('Chart render error:', e);
+    }
+  }
+
+  // ============================================================
+  // 7. DATA SUMMARY TEXT
+  // ============================================================
+  function renderDataSummary(p) {
+    var lines = [];
+    lines.push('Patient: ' + (p.name || '--'));
+    var ratio = (p.lastCr != null && p.firstCr != null && p.firstCr !== 0) ? (p.lastCr / p.firstCr).toFixed(2) : '--';
+    lines.push('Risk Level: ' + (p.risk_level || '--') + ' (48h delta: ' + (p.delta != null ? p.delta.toFixed(2) : '--') + ', ratio vs baseline: ' + ratio + 'x)');
+    lines.push('Readings: ' + (p.readingCount || 0) + ' (chart shows ' + (p.timeline ? p.timeline.length : 0) + ')');
+    lines.push('Baseline: ' + (p.firstCr != null ? p.firstCr.toFixed(2) : '--') + ' mg/dL');
+    lines.push('Current:  ' + (p.lastCr != null ? p.lastCr.toFixed(2) : '--') + ' mg/dL');
+    lines.push('Infection: ' + (p.active_infection ? 'Active' : 'None'));
+    lines.push('');
+    lines.push(' #  Date        Cr    Risk  Criterion');
+    lines.push('--  ----------  ----  ----  ---------');
+
+    if (p.timeline && p.pointRisks) {
+      p.timeline.forEach(function(pt, i) {
+        var dt = pt.date;
+        var dateStr = '--';
+        if (dt && isFinite(dt.getTime())) {
+          dateStr = (dt.getMonth() + 1).toString().padStart(2, '0') + '/' +
+                    dt.getDate().toString().padStart(2, '0') + ' ' +
+                    dt.getHours().toString().padStart(2, '0') + ':' +
+                    dt.getMinutes().toString().padStart(2, '0');
+        }
+
+        var riskStr = p.pointRisks[i] || 'Low';
+        while (riskStr.length < 4) riskStr += ' ';
+
+        var criterion;
+        if (riskStr.trim() === 'High') criterion = 'elevated';
+        else if (riskStr.trim() === 'Medium') criterion = 'watch';
+        else criterion = '--';
+
+        var crVal = (pt.creatinine != null && isFinite(pt.creatinine)) ? pt.creatinine.toFixed(2) : ' --';
+
+        lines.push(
+          (i + 1).toString().padStart(2, ' ') + '  ' +
+          dateStr + '  ' +
+          crVal.padStart(4) + '  ' +
+          riskStr + '  ' +
+          criterion + ' '.repeat(Math.max(0, 7 - criterion.length))
+        );
+      });
+    }
+
+    modalDataSummary.value = lines.join('\r\n');
+    modalDataSummary.scrollTop = 0;
+  }
+
+  // ============================================================
+  // 8. PREDICTOR
+  // ============================================================
+  function calculateKDIGO() {
+    const baseline = parseFloat(inputBaseline.value);
+    const current = parseFloat(inputCurrent.value);
+    const urine = parseFloat(inputUrine.value);
+    const sepsis = inputSepsis.checked;
+
+    const hasCr = !isNaN(baseline) && !isNaN(current);
+    const hasUrine = !isNaN(urine);
+
+    if (!hasCr && !hasUrine) {
+      predictorResult.style.display = 'none';
+      return;
+    }
+
+    const delta = hasCr ? current - baseline : 0;
+    let risk = 'Low';
+    let explanation = '';
+
+    if ((hasCr && delta >= 0.3) || (hasUrine && urine < 0.5)) {
+      risk = 'High';
+      const reasons = [];
+      if (hasCr && delta >= 0.3) reasons.push('Cr rise ' + delta.toFixed(2) + ' mg/dL (>= 0.3)');
+      if (hasUrine && urine < 0.5) reasons.push('Urine ' + urine.toFixed(1) + ' mL/kg/hr (< 0.5)');
+      explanation = 'HIGH RISK: ' + reasons.join('; ') + '. KDIGO Stage 1 criteria met.';
+    } else if ((hasCr && delta >= 0.15 && sepsis) || (hasUrine && urine < 0.8)) {
+      risk = 'Medium';
+      const reasons = [];
+      if (hasCr && delta >= 0.15 && sepsis) reasons.push('Cr rise ' + delta.toFixed(2) + ' with sepsis');
+      if (hasUrine && urine < 0.8) reasons.push('Urine ' + urine.toFixed(1) + ' mL/kg/hr (< 0.8)');
+      explanation = 'MEDIUM RISK: ' + reasons.join('; ') + '. Close monitoring advised.';
+    } else {
+      risk = 'Low';
+      explanation = 'LOW RISK: No KDIGO criteria met. Patient appears stable.';
+      if (hasCr) explanation += ' (DCr = ' + delta.toFixed(2) + ')';
+    }
+
+    predictorResult.className = 'predictor-result ' + risk.toLowerCase();
+    predictorLabel.textContent = risk === 'High' ? '[!] HIGH RISK' : risk === 'Medium' ? '[~] MEDIUM RISK' : '[OK] LOW RISK';
+    predictorExplanation.textContent = explanation;
+    predictorResult.style.display = 'block';
+  }
+
+  [inputBaseline, inputCurrent, inputUrine, inputSepsis].forEach(el => {
+    el.addEventListener('input', calculateKDIGO);
+    el.addEventListener('change', calculateKDIGO);
+  });
+
+  // ============================================================
+  // 9. CLOCK
+  // ============================================================
+  function updateClock() {
+    const now = new Date();
+    $('clockDisplay').textContent = now.toLocaleString('en-US', {
+      weekday: 'short', month: 'short', day: 'numeric',
+      hour: '2-digit', minute: '2-digit', second: '2-digit',
+      hour12: false
+    });
+  }
+  setInterval(updateClock, 1000);
+  updateClock();
+
+  // ============================================================
+  // 10. INIT -- Fetch from API then bootstrap app
+  // ============================================================
+  document.addEventListener('DOMContentLoaded', function() {
+    inputBaseline.value = '1.0';
+    inputCurrent.value = '1.3';
+    inputUrine.value = '0.6';
+    calculateKDIGO();
+
+    fetch('AKI_RESEARCH_MASTER_DATA_subset.csv')
+      .then(function(res) { return res.text(); })
+      .then(function(csvText) {
+        var rawData = parseCSVtoAPIFormat(csvText);
+        console.log('[DIAG] rawData entries:', rawData.length, 'sample IDs:', rawData.slice(0, 3).map(function(e) { return e.i; }));
+        patients = buildPatientsFromJSON(rawData);
+        var pids = Object.keys(patients);
+        console.log('[DIAG] patients keys:', pids.length, 'sample:', pids.slice(0, 3), 'P35 exists:', patients['P35'] ? 'yes' : 'no');
+        if (patients['P35']) console.log('[DIAG] P35 name:', patients['P35'].name, 'risk:', patients['P35'].risk_level);
+        if (patients['P41']) console.log('[DIAG] P41 name:', patients['P41'].name, 'risk:', patients['P41'].risk_level);
+        if (patients['P9']) console.log('[DIAG] P9 name:', patients['P9'].name, 'risk:', patients['P9'].risk_level);
+        if (pids.length === 0) {
+          $('patientCount').textContent = 'No patients found';
+          return;
+        }
+        renderTable();
+        selectPatient(pids[0]);
+      })
+      .catch(function(e) {
+        $('patientCount').textContent = 'Failed to load patient data';
+        console.error('Fetch error:', e);
+      });
+
+    // bind sort headers
+    document.querySelectorAll('.sortable').forEach(function(th) {
+      th.addEventListener('click', function() {
+        var col = th.dataset.sort;
+        if (sortColumn === col) {
+          sortDirection = sortDirection === 'asc' ? 'desc' : 'asc';
+        } else {
+          sortColumn = col;
+          sortDirection = 'asc';
+        }
+        renderTable();
+      });
+    });
+
+    // bind filter input
+    filterInput.addEventListener('input', function() {
+      filterText = filterInput.value;
+      renderTable();
+    });
+
+    // bind filter chips
+    document.querySelectorAll('.filter-chip').forEach(function(btn) {
+      btn.addEventListener('click', function() {
+        var filterType = btn.dataset.filter;
+        var value = btn.dataset.value;
+
+        // deactivate siblings
+        document.querySelectorAll('.filter-chip[data-filter="' + filterType + '"]').forEach(function(b) {
+          b.classList.remove('active');
+        });
+        btn.classList.add('active');
+
+        if (filterType === 'risk') filterRisk = value;
+        else if (filterType === 'infection') filterInfection = value;
+
+        renderTable();
+      });
+    });
+
+    // destroy modal chart when modal is hidden
+    document.getElementById('patientModal').addEventListener('hidden.bs.modal', function() {
+      if (modalChartInstance) {
+        modalChartInstance.destroy();
+        modalChartInstance = null;
+      }
+    });
+  });
+</script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
+
+
+
