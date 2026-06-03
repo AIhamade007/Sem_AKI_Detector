@@ -1,0 +1,1191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AKI Clinical Dashboard -- ICU Monitor</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="/static/styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@3.1.0/dist/chartjs-plugin-annotation.min.js"></script>
+</head>
+<body>
+
+<div class="app-wrapper">
+  <header class="topbar">
+    <span class="vital-pulse"></span>
+    <span class="topbar-brand">
+      AKI Sentinel
+      <small>ICU Monitor -- Real-Time</small>
+    </span>
+    <span style="flex:1"></span>
+    <span style="font-size:0.75rem;color:#4a5a75;" id="clockDisplay"></span>
+  </header>
+
+  <ul class="nav nav-tabs" id="mainTabs" role="tablist">
+    <li class="nav-item" role="presentation">
+      <button class="nav-link active" id="census-tab" data-bs-toggle="tab" data-bs-target="#census" type="button" role="tab">Patient Census</button>
+    </li>
+    <li class="nav-item" role="presentation">
+      <button class="nav-link" id="ingest-tab" data-bs-toggle="tab" data-bs-target="#ingest" type="button" role="tab">Add Patient Data</button>
+    </li>
+    <li class="nav-item" role="presentation">
+      <button class="nav-link" id="predictor-tab" data-bs-toggle="tab" data-bs-target="#predictor" type="button" role="tab">AKI Predictor</button>
+    </li>
+    <li class="nav-item" role="presentation">
+      <button class="nav-link" id="rationale-tab" data-bs-toggle="tab" data-bs-target="#rationale" type="button" role="tab">Clinical Rationale</button>
+    </li>
+    <li class="nav-item" role="presentation">
+      <button class="nav-link" id="howto-tab" data-bs-toggle="tab" data-bs-target="#howto" type="button" role="tab">How To Use</button>
+    </li>
+  </ul>
+
+  <div class="tab-content">
+
+    <div class="tab-pane fade show active" id="census" role="tabpanel">
+      <div class="main-area">
+
+        <div id="alertBanner" class="alert-banner low">
+          <span class="alert-icon">[OK]</span>
+          <div>
+            Patient Stable -- No AKI Criteria Met
+            <span class="alert-sub">No clinical intervention required at this time.</span>
+          </div>
+        </div>
+        <div id="abnormalBaselineBadge" style="display:none;margin-bottom:10px;padding:4px 1px;background:#2a1a0a;border:1px solid #2664a0;border-radius:4px;font-size:0.7rem;color:#cc9933;font-weight:600;letter-spacing:0.3px;width:fit-content;">[!] Abnormal Baseline</div>
+
+        <div class="card-clinical">
+          <div class="info-grid">
+            <div>
+              <div class="card-label">Patient ID</div>
+              <div class="card-value" id="displayPID">--</div>
+            </div>
+            <div>
+              <div class="card-label">Baseline Cr</div>
+              <div class="card-value" id="displayBaseline">--</div>
+            </div>
+            <div>
+              <div class="card-label">Infection Status</div>
+              <div><span class="badge-infection negative" id="displayInfection">No Active Infection</span></div>
+              <div id="displayAnomaly" style="margin-top:4px;"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card-clinical">
+          <div class="card-label" style="margin-bottom:1px;display:flex;justify-content:space-between;align-items:center;">
+            <span>Patient Census</span>
+            <span id="patientCount" style="font-size:0.75rem;color:#5a6f90;font-weight:400;">Loading...</span>
+          </div>
+          <div style="margin-bottom:1px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
+            <input type="text" class="predictor-input" id="filterInput" placeholder="Search by ID or name..." style="max-width:280px;">
+            <div style="display:flex;gap:4px;align-items:center;">
+              <span style="font-size:0.7rem;text-transform:uppercase;letter-spacing:0.5px;color:#5a6f90;margin-right:4px;">Risk:</span>
+              <button class="filter-chip active" data-filter="risk" data-value="All">All</button>
+              <button class="filter-chip" data-filter="risk" data-value="High">High</button>
+              <button class="filter-chip" data-filter="risk" data-value="Medium">Medium</button>
+              <button class="filter-chip" data-filter="risk" data-value="Low">Low</button>
+            </div>
+            <div style="display:flex;gap:4px;align-items:center;">
+              <span style="font-size:0.7rem;text-transform:uppercase;letter-spacing:0.5px;color:#5a6f90;margin-right:4px;">Infection:</span>
+              <button class="filter-chip active" data-filter="infection" data-value="All">All</button>
+              <button class="filter-chip" data-filter="infection" data-value="Yes">Yes</button>
+              <button class="filter-chip" data-filter="infection" data-value="No">No</button>
+            </div>
+            <div style="display:flex;gap:4px;align-items:center;">
+              <span style="font-size:0.7rem;text-transform:uppercase;letter-spacing:0.5px;color:#5a6f90;margin-right:4px;">Anomaly:</span>
+              <button class="filter-chip active" data-filter="anomaly" data-value="All">All</button>
+              <button class="filter-chip" data-filter="anomaly" data-value="ESRD Baseline">ESRD</button>
+              <button class="filter-chip" data-filter="anomaly" data-value="Dialysis Protocol">Dialysis</button>
+              <button class="filter-chip" data-filter="anomaly" data-value="none">None</button>
+            </div>
+          </div>
+          <table class="patient-table">
+            <thead>
+              <tr>
+                <th data-sort="id" class="sortable">Patient ID <span class="sort-arrow"></span></th>
+                <th data-sort="name" class="sortable">Name <span class="sort-arrow"></span></th>
+                <th data-sort="risk" class="sortable">Risk Level <span class="sort-arrow"></span></th>
+                <th data-sort="infection" class="sortable">Infection <span class="sort-arrow"></span></th>
+                <th data-sort="readings" class="sortable">Readings <span class="sort-arrow"></span></th>
+                <th data-sort="baselineCr" class="sortable">Baseline Cr <span class="sort-arrow"></span></th>
+                <th data-sort="latestCr" class="sortable">Latest Cr <span class="sort-arrow"></span></th>
+              </tr>
+            </thead>
+            <tbody id="patientTableBody"></tbody>
+          </table>
+        </div>
+
+      </div>
+    </div>
+
+    <div class="tab-pane fade" id="ingest" role="tabpanel">
+      <div class="main-area">
+
+        <div class="card-clinical">
+          <div class="card-label">Upload CSV</div>
+          <p style="font-size:0.8rem;color:#8a9ab0;margin-bottom:1px;">Upload a CSV file with patient readings. Required columns: <strong>SUBJECT_ID</strong>, <strong>ICUSTAY_ID</strong>, <strong>CHARTTIME</strong>, <strong>VALUENUM</strong>. Optional columns: SOURCE_TABLE, HADM_ID, ITEMID, VALUE, ADDITIONAL_INFO, HAS_ESRD, HAD_DIALYSIS, HAD_SURGERY.</p>
+          <div class="file-input-wrapper">
+            <input type="file" accept=".csv" id="csvFileInput" style="display:none;" onchange="handleCsvUpload()">
+          </div>
+          <button class="btn btn-primary" onclick="document.getElementById('csvFileInput').click()" style="font-size:0.85rem;font-weight:600;padding:8px 4px;margin-top:1px;">Upload CSV</button>
+          <div id="csvStatus" class="ingest-status" style="display:none;margin-top:1px;"></div>
+        </div>
+
+        <div class="card-clinical">
+          <div class="card-label">Manual Entry</div>
+
+          <div style="font-size:0.7rem;text-transform:uppercase;letter-spacing:0.8px;color:#4a5a75;margin-bottom:8px;border-bottom:1px solid #1a2740;padding-bottom:6px;margin-top:4px;">Patient Lookup</div>
+          <div class="row g-3" style="margin-bottom:16px;">
+            <div class="col-4">
+              <label style="font-size:0.75rem;color:#5a6f90;margin-bottom:4px;display:block;">Subject ID <span style="color:#ef5350;">*</span></label>
+              <input type="number" class="predictor-input" id="manualSubjectId" placeholder="e.g. 12345" onchange="lookupPatientInfo()">
+            </div>
+            <div class="col-4">
+              <label style="font-size:0.75rem;color:#5a6f90;margin-bottom:4px;display:block;">Source Table</label>
+              <input type="text" class="predictor-input auto-field" id="manualSourceTable" placeholder="Auto-filled">
+            </div>
+            <div class="col-4">
+              <label style="font-size:0.75rem;color:#5a6f90;margin-bottom:4px;display:block;">Additional Info</label>
+              <input type="text" class="predictor-input auto-field" id="manualAdditionalInfo" placeholder="Auto-filled">
+            </div>
+          </div>
+
+          <div style="font-size:0.7rem;text-transform:uppercase;letter-spacing:0.8px;color:#4a5a75;margin-bottom:8px;border-bottom:1px solid #1a2740;padding-bottom:6px;">Identifiers (Auto-filled)</div>
+          <div class="row g-3" style="margin-bottom:16px;">
+            <div class="col-4">
+              <label style="font-size:0.75rem;color:#5a6f90;margin-bottom:4px;display:block;">HADM ID</label>
+              <input type="text" class="predictor-input auto-field" id="manualHadmId" placeholder="Auto-filled">
+            </div>
+            <div class="col-4">
+              <label style="font-size:0.75rem;color:#5a6f90;margin-bottom:4px;display:block;">ICU Stay ID</label>
+              <input type="text" class="predictor-input auto-field" id="manualIcuStayId" placeholder="Auto-filled">
+            </div>
+            <div class="col-4">
+              <label style="font-size:0.75rem;color:#5a6f90;margin-bottom:4px;display:block;">Item ID</label>
+              <input type="text" class="predictor-input auto-field" id="manualItemId" placeholder="Auto-filled">
+            </div>
+          </div>
+
+          <div style="font-size:0.7rem;text-transform:uppercase;letter-spacing:0.8px;color:#4a5a75;margin-bottom:8px;border-bottom:1px solid #1a2740;padding-bottom:6px;">Patient Flags (Auto-filled)</div>
+          <div class="row g-3" style="margin-bottom:16px;">
+            <div class="col-4">
+              <label style="font-size:0.75rem;color:#5a6f90;margin-bottom:4px;display:block;">
+                <input type="checkbox" class="auto-checkbox" id="manualHasEsrd"> ESRD
+              </label>
+            </div>
+            <div class="col-4">
+              <label style="font-size:0.75rem;color:#5a6f90;margin-bottom:4px;display:block;">
+                <input type="checkbox" class="auto-checkbox" id="manualHadDialysis"> Dialysis
+              </label>
+            </div>
+            <div class="col-4">
+              <label style="font-size:0.75rem;color:#5a6f90;margin-bottom:4px;display:block;">
+                <input type="checkbox" class="auto-checkbox" id="manualHadSurgery"> Surgery
+              </label>
+            </div>
+          </div>
+
+          <div style="font-size:0.7rem;text-transform:uppercase;letter-spacing:0.8px;color:#4a5a75;margin-bottom:8px;border-bottom:1px solid #1a2740;padding-bottom:6px;">New Reading <span style="color:#ef5350;">* Required</span></div>
+          <div class="row g-3" style="margin-bottom:16px;">
+            <div class="col-4">
+              <label style="font-size:0.75rem;color:#5a6f90;margin-bottom:4px;display:block;">Date <span style="color:#ef5350;">*</span></label>
+              <input type="date" class="predictor-input" id="manualDate">
+            </div>
+            <div class="col-4">
+              <label style="font-size:0.75rem;color:#5a6f90;margin-bottom:4px;display:block;">Time <span style="color:#ef5350;">*</span></label>
+              <input type="time" class="predictor-input" id="manualTime">
+            </div>
+            <div class="col-4">
+              <label style="font-size:0.75rem;color:#5a6f90;margin-bottom:4px;display:block;">Creatinine (mg/dL) <span style="color:#ef5350;">*</span></label>
+              <input type="number" step="0.01" min="0" class="predictor-input" id="manualValuenum" placeholder="e.g. 1.4">
+            </div>
+          </div>
+          <button class="btn btn-primary" onclick="handleManualEntry()" style="font-size:0.85rem;font-weight:600;padding:8px 4px;">Submit</button>
+          <div id="manualStatus" class="ingest-status" style="display:none;margin-top:1px;"></div>
+        </div>
+
+      </div>
+    </div>
+
+    <div class="tab-pane fade" id="predictor" role="tabpanel">
+      <div class="main-area">
+
+        <div class="card-clinical">
+          <div class="card-label">Manual AKI Predictor -- KDIGO Risk Assessment</div>
+          <div class="row g-3">
+            <div class="col-6 col-md-3">
+              <label style="font-size:0.75rem;color:#5a6f90;margin-bottom:4px;display:block;">Baseline Creatinine (mg/dL)</label>
+              <input type="number" step="0.01" min="0" class="predictor-input" id="inputBaseline" placeholder="e.g. 1.0">
+            </div>
+            <div class="col-6 col-md-3">
+              <label style="font-size:0.75rem;color:#5a6f90;margin-bottom:4px;display:block;">Current Creatinine (mg/dL)</label>
+              <input type="number" step="0.01" min="0" class="predictor-input" id="inputCurrent" placeholder="e.g. 1.3">
+            </div>
+            <div class="col-6 col-md-3">
+              <label style="font-size:0.75rem;color:#5a6f90;margin-bottom:4px;display:block;">Urine Output (mL/kg/hr)</label>
+              <input type="number" step="0.1" min="0" class="predictor-input" id="inputUrine" placeholder="e.g. 0.5">
+            </div>
+            <div class="col-6 col-md-3 d-flex align-items-end" style="padding-bottom:4px;">
+              <label style="font-size:0.75rem;color:#5a6f90;display:flex;align-items:center;gap:8px;cursor:pointer;">
+                <input type="checkbox" class="predictor-check" id="inputSepsis">
+                Active Sepsis
+              </label>
+            </div>
+          </div>
+          <div id="predictorResult" class="predictor-result low" style="display:none;">
+            <div id="predictorLabel">Low Risk</div>
+            <div class="explanation" id="predictorExplanation">No KDIGO criteria met.</div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <div class="tab-pane fade" id="rationale" role="tabpanel">
+      <div class="main-area">
+        <div class="card-clinical rationale-content">
+
+          <h1>Understanding the AKI Prediction Engine</h1>
+          <p class="lead-text">Welcome to the Clinical Rationale guide. This software is designed as an Early Warning System for Acute Kidney Injury (AKI) in the ICU. To trust the system, it is important to understand exactly what it monitors, what it ignores, and the medical logic behind its alerts.</p>
+
+          <section>
+            <h>1. What the System DOES</h>
+            <ul>
+              <li><strong>Monitors for Sudden Crises:</strong> The system is built strictly to detect <em>Acute</em> Kidney Injury. "Acute" means sudden, severe, and fast-moving. It acts as a smoke alarm for the kidneys, warning clinical staff when a patient is rapidly losing kidney function today.</li>
+              <li><strong>Thinks in 48-Hour Windows:</strong> Rather than just comparing a patient's first lab result to their last, the engine continuously scans a rolling 48-hour window. It looks for sudden spikes in Creatinine (a blood waste product) or sudden drops in Urine Output that happen within that specific timeframe.</li>
+              <li><strong>Connects the Dots:</strong> The system does not just look at the kidneys in isolation. It actively scans microbiology lab results to see if the patient has a severe active infection (Sepsis) happening at the exact same time as their kidney distress.</li>
+            </ul>
+          </section>
+
+          <section>
+            <h>. What the System DOES NOT Do</h>
+            <ul>
+              <li><strong>It does NOT diagnose Chronic Kidney Disease (CKD):</strong> If a patient has had failing kidneys for 10 years, this software is not designed to flag them. It is looking for sudden emergencies, not long-term illnesses.</li>
+              <li><strong>It does NOT panic over high (but stable) numbers:</strong> A very high lab value will not trigger an alarm if that value is normal for that specific patient.</li>
+              <li><strong>It does NOT replace medical judgment:</strong> This is a Clinical Decision Support (CDS) tool. It highlights high-risk patients to prevent alert fatigue, but the final diagnosis and treatment plan always remain with the physician.</li>
+            </ul>
+          </section>
+
+          <section>
+            <h>3. Key Medical Nuances (How the Engine Thinks)</h>
+
+            <article>
+              <h3>The "Cliff" vs. The "Canyon" (Why a baseline of 1.0 vs. 8.0 matters)</h3>
+              <p>Normal creatinine is usually around 1.0. If a healthy patient's creatinine suddenly jumps from 1.0 to .5 in two days, they are "falling off a cliff." Their body is in shock, toxins are building up rapidly, and they are in immediate danger. Our system flags this as <strong>HIGH RISK</strong>.</p>
+              <p>However, some patients have long-term chronic kidney failure. Their creatinine might have slowly climbed to 8.0 over the course of 15 years. They are "living at the bottom of the canyon." Their body has adapted to this state. If they enter the ICU with an 8.0, and it stays at an 8.0 for 48 hours, they are not actively falling; they are stable. Our system correctly flags this as <strong>LOW RISK</strong> for an <em>acute</em> (sudden) injury, preventing false alarms.</p>
+            </article>
+
+            <article>
+              <h3>The Sepsis Multiplier (Why infections matter)</h3>
+              <p>Severe infections (Sepsis) are the leading cause of kidney failure in the ICU. When a patient goes into septic shock, their blood vessels dilate, their blood pressure plummets, and the kidneys starve for oxygen.</p>
+              <p>Because of this, the engine treats an active infection as a "Risk Multiplier." If a stable patient has a tiny, almost unnoticeable bump in their creatinine, the system might normally ignore it. But if that same tiny bump happens while they have a positive bacterial culture, the system knows they are incredibly vulnerable and instantly upgrades them to an <strong>Early Warning (Medium Risk)</strong> to get ahead of the crash.</p>
+            </article>
+          </section>
+
+          <section>
+            <h>4. How to Read the Dashboard Charts (Layered Context)</h>
+            <p>To provide maximum clinical context without causing "alert fatigue," the system uses a layered visual approach:</p>
+            <ul>
+              <li><strong>The Primary Alert Banner:</strong> This tells you what is happening <em>right now</em>. It is driven purely by the 48-hour acute risk math (Red = Acute Emergency, Green = Acutely Stable).</li>
+              <li><strong>The Shaded "Normal Range" Band:</strong> On the patient's creatinine graph, you will see a shaded area marking the healthy baseline (0.7 to 1.3). This allows you to instantly visualize a patient's <em>Renal Reserve</em>. If their data line is hovering far above this shaded box (e.g., at 6.0), you immediately know they have severe chronic disease and are highly fragile, even if their Acute Risk banner is currently green.</li>
+              <li><strong>The "Abnormal Baseline" Badge:</strong> Patients with chronically high baselines will have a subtle secondary badge on their profile to ensure the medical team remains hyper-aware of their reduced kidney reserve.</li>
+            </ul>
+          </section>
+
+        </div>
+      </div>
+    </div>
+
+    <div class="tab-pane fade" id="howto" role="tabpanel">
+      <div class="main-area">
+        <div class="card-clinical rationale-content">
+
+          <h1>How to Use the AKI Sentinel Dashboard</h1>
+          <p class="lead-text">This guide walks through every feature of the system — from entering a new patient reading to reading the risk dashboards.</p>
+
+          <section>
+            <h2>1. Adding New Patient Data</h2>
+            <p>Click the <strong>+ Add Patient Data</strong> button in the top bar. A modal opens with two methods:</p>
+
+            <article>
+              <h3>Manual Entry (Single Reading)</h3>
+              <p>Use this when a lab result comes back and you want to record it immediately.</p>
+              <ul>
+                <li><strong>Subject ID</strong> — The patient's unique identifier. If the patient already exists in the system, type their ID and the fields below auto-fill from the most recent known record. For a new patient, leave the Subject ID blank or type a new number — all fields will be editable.</li>
+                <li><strong>Source Table</strong> — Where the data originates (e.g. CHARTEVENTS, LABEVENTS). Auto-filled for existing patients; optional for new ones.</li>
+                <li><strong>Additional Info</strong> — Free-text notes about the reading (e.g. "Bedside Charting"). Auto-filled or left blank.</li>
+                <li><strong>HADM ID</strong> — The hospital admission ID linking this reading to a specific hospitalization. Auto-filled if known.</li>
+                <li><strong>ICU Stay ID</strong> — The ICU stay ID within that hospitalization. Auto-filled if known.</li>
+                <li><strong>Item ID</strong> — The lab code for the measurement (e.g. 50912 for creatinine). Auto-filled from the patient's existing records.</li>
+                <li><strong>ESRD / Dialysis / Surgery</strong> — Patient condition flags. Auto-filled as checkboxes for existing patients; uncheck or check manually for new ones.</li>
+                <li><strong>Date &amp; Time</strong> — When the reading was taken. Both are required.</li>
+                <li><strong>Creatinine (mg/dL)</strong> — The numeric lab value. Required.</li>
+              </ul>
+              <p>Click <strong>Submit</strong>. On success, the modal closes and the dashboard automatically refreshes to show the new data.</p>
+            </article>
+
+            <article>
+              <h3>CSV Upload (Bulk Import)</h3>
+              <p>Use this when importing multiple readings at once from a file or export.</p>
+              <p>The CSV <strong>must</strong> contain these columns (case-insensitive):</p>
+              <ul>
+                <li><code>SUBJECT_ID</code> — Patient identifier (required)</li>
+                <li><code>ICUSTAY_ID</code> — ICU stay identifier (required)</li>
+                <li><code>CHARTTIME</code> — Timestamp in <code>YYYY-MM-DD HH:MM:SS</code> format (required)</li>
+                <li><code>VALUENUM</code> — Numeric lab value (required)</li>
+              </ul>
+              <p>Optional columns that are also recognised:</p>
+              <ul>
+                <li><code>SOURCE_TABLE</code>, <code>HADM_ID</code>, <code>ITEMID</code>, <code>VALUE</code>, <code>ADDITIONAL_INFO</code>, <code>HAS_ESRD</code>, <code>HAD_DIALYSIS</code>, <code>HAD_SURGERY</code></li>
+              </ul>
+              <p>Select the file, click <strong>Upload</strong>, and all rows are appended to the database. The dashboard then refreshes automatically.</p>
+            </article>
+
+            <article>
+              <h3>What Happens After Data Entry</h3>
+              <p>The moment data is saved:</p>
+              <ul>
+                <li>The backend inserts the row(s) into the <code>clinical_events</code> table.</li>
+                <li>The dashboard re-fetches all patient summaries from <code>/api/patients/summary</code>.</li>
+                <li>The KDIGO engine re-scans every patient's 48-hour window to recalculate risk levels.</li>
+                <li>The Patient Census table and alert banner update instantly — no page reload needed.</li>
+                <li>New patients appear in the table; existing patients get updated risk levels and deltas.</li>
+              </ul>
+            </article>
+          </section>
+
+          <section>
+            <h2>2. The Patient Census Tab</h2>
+            <p>This is the main view showing all patients in the system.</p>
+            <ul>
+              <li><strong>Filter bar</strong> — Search by ID or name, and filter by Risk (High / Medium / Low), Infection status (Active / None), and Anomaly flags (ESRD / Dialysis / None).</li>
+              <li><strong>Sorting</strong> — Click any column header to sort ascending or descending. Active sort is highlighted with a caret.</li>
+              <li><strong>Patient row</strong> — Shows ID, name, risk badge (colour-coded), infection badge, reading count, baseline creatinine, and latest creatinine.</li>
+              <li><strong>Click a row</strong> to open the detail modal with the full creatinine trend chart and data summary.</li>
+            </ul>
+          </section>
+
+          <section>
+            <h2>3. Reading the Detail Modal</h2>
+            <p>Clicking a patient row opens a chart with the following elements:</p>
+            <ul>
+              <li><strong>Alert banner</strong> — At the top of the modal, colour-coded (red = High, amber = Medium, green = Low) with the clinical recommendation.</li>
+              <li><strong>Patient info strip</strong> — Shows PID, baseline creatinine, infection status, and any anomaly badge (Dialysis Protocol or ESRD Baseline).</li>
+              <li><strong>Creatinine trend chart</strong> — A line graph of readings over time. Each point is colour-coded by risk: green (Low), amber (Medium), red (High). The shaded band in the background marks the normal range (0.7 – 1.3 mg/dL).</li>
+              <li><strong>Downsample notice</strong> — If the patient has many readings, the chart shows a sampled view (up to 20 points). Click <strong>View Full Graph</strong> to see every individual reading, or <strong>View Sampled</strong> to go back.</li>
+              <li><strong>Data summary text box</strong> — A scrollable text panel listing every reading with its date, creatinine value, risk level, and criterion (elevated / watch / --). Useful for copying into notes or reports.</li>
+            </ul>
+          </section>
+
+          <section>
+            <h2>4. The AKI Predictor Tab</h2>
+            <p>A manually operated KDIGO risk calculator. Enter the following:</p>
+            <ul>
+              <li><strong>Baseline Creatinine</strong> — The patient's stable creatinine before the current episode.</li>
+              <li><strong>Current Creatinine</strong> — The most recent lab value.</li>
+              <li><strong>Urine Output</strong> — In mL/kg/hr over the last 6–12 hours.</li>
+              <li><strong>Active Sepsis</strong> — Check if the patient has a confirmed or suspected severe infection.</li>
+            </ul>
+            <p>The calculator shows <strong>High</strong> (Cr rise ≥ 0.3 or urine &lt; 0.5), <strong>Medium</strong> (Cr rise ≥ 0.15 with sepsis or urine &lt; 0.8), or <strong>Low</strong> risk, with a plain‑English explanation of why.</p>
+          </section>
+
+          <section>
+            <h2>5. Understanding Risk Levels</h2>
+            <ul>
+              <li><strong>Low Risk</strong> — The patient's creatinine has not risen more than 0.15 mg/dL in any 48-hour window. Routine monitoring continues.</li>
+              <li><strong>Medium Risk</strong> — A rise of 0.15 – 0.29 mg/dL within 48 hours, especially with a concurrent infection. Close monitoring advised.</li>
+              <li><strong>High Risk</strong> — A rise of 0.3 mg/dL or more within 48 hours, meeting KDIGO Stage 1 criteria. Immediate clinical attention recommended.</li>
+              <li><strong>Anomaly flags</strong> — "Dialysis Protocol" or "ESRD Baseline" appear next to the patient when flagged, to prevent false high-risk alerts for patients who are chronically unstable.</li>
+            </ul>
+          </section>
+
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<!-- Chart Modal -->
+<div class="modal fade" id="patientModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-centered">
+    <div class="modal-content" style="background:#111b2e;border:1px solid #1a2740;color:#d0d8e8;">
+      <div class="modal-header" style="border-bottom:1px solid #1a2740;padding:16px 20px;">
+        <div>
+          <div style="font-size:0.75rem;color:#5a6f90;">Patient Details</div>
+          <div style="font-size:1.1rem;font-weight:700;" id="modalPatientTitle">--</div>
+        </div>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" style="padding:20px;">
+        <div id="modalAlertBanner" class="alert-banner low" style="margin-bottom:16px;"></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:1px;margin-bottom:16px;">
+            <div>
+              <div style="font-size:0.68rem;text-transform:uppercase;letter-spacing:1px;color:#5a6f90;margin-bottom:4px;">Patient ID</div>
+              <div style="font-size:1rem;font-weight:600;" id="modalPID">--</div>
+            </div>
+            <div>
+              <div style="font-size:0.68rem;text-transform:uppercase;letter-spacing:1px;color:#5a6f90;margin-bottom:4px;">Baseline Cr</div>
+              <div style="font-size:1rem;font-weight:600;color:#b0c0d8;" id="modalBaseline">--</div>
+            </div>
+            <div>
+              <div style="font-size:0.68rem;text-transform:uppercase;letter-spacing:1px;color:#5a6f90;margin-bottom:4px;">Infection Status</div>
+              <div><span class="badge-infection negative" id="modalInfection">No Active Infection</span></div>
+              <div id="modalAnomaly" style="margin-top:4px;"></div>
+            </div>
+        </div>
+        <div style="font-size:0.68rem;text-transform:uppercase;letter-spacing:1px;color:#5a6f90;margin-bottom:8px;">Creatinine Trend</div>
+        <div id="downsampleBar" style="display:none;margin-bottom:8px;padding:6px 10px;background:#1a2740;border-radius:4px;font-size:0.75rem;color:#b0c0d8;align-items:center;justify-content:space-between;">
+          <span id="downsampleText"></span>
+          <button id="downsampleToggle" style="padding:6px 18px;font-size:0.75rem;font-weight:600;background:#4fc3f7;color:#0a0f1a;border:none;border-radius:4px;cursor:pointer;text-transform:uppercase;letter-spacing:0.5px;" onclick="toggleGraphView()">View Full Graph</button>
+        </div>
+        <div style="display:flex;gap:16px;">
+          <div class="chart-wrapper" style="height:300px;flex:1;min-width:0;">
+            <canvas id="modalChart"></canvas>
+          </div>
+          <textarea id="modalDataSummary" readonly spellcheck="false" style="flex:0 0 300px;height:300px;resize:none;background:#0a0f1a;border:1px solid #1a2740;border-radius:6px;color:#b0c0d8;font-size:0.75rem;font-family:'Consolas','Courier New',monospace;padding:10px;line-height:1.5;outline:none;"></textarea>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ============================================================
+  // 1. STATE & DOM REFS
+  // ============================================================
+  let selectedPatientId = null;
+  let modalChartInstance = null;
+  let patients = {};
+  let currentPid = null;
+  let showFullGraph = false;
+  let sortColumn = 'risk';
+  let sortDirection = 'asc';
+  let filterText = '';
+  let filterRisk = 'All';
+  let filterInfection = 'All';
+  let filterAnomaly = 'All';
+
+  const $ = (id) => document.getElementById(id);
+  const tableBody = $('patientTableBody');
+  const alertBanner = $('alertBanner');
+  const displayPID = $('displayPID');
+  const displayBaseline = $('displayBaseline');
+  const displayInfection = $('displayInfection');
+  const displayAnomaly = $('displayAnomaly');
+  const patientCount = $('patientCount');
+  const filterInput = $('filterInput');
+  const inputBaseline = $('inputBaseline');
+  const inputCurrent = $('inputCurrent');
+  const inputUrine = $('inputUrine');
+  const inputSepsis = $('inputSepsis');
+  const predictorResult = $('predictorResult');
+  const predictorLabel = $('predictorLabel');
+  const predictorExplanation = $('predictorExplanation');
+  const modalCanvas = $('modalChart');
+  const modalAlertBanner = $('modalAlertBanner');
+  const modalPID = $('modalPID');
+  const modalBaseline = $('modalBaseline');
+  const modalInfection = $('modalInfection');
+  const modalAnomaly = $('modalAnomaly');
+  const modalPatientTitle = $('modalPatientTitle');
+  const modalDataSummary = $('modalDataSummary');
+
+  try { Chart.register(ChartAnnotation); } catch(e) { /* annotation plugin not available */ }
+
+  // ============================================================
+  // . TABLE RENDER
+  // ============================================================
+  function getSortValue(pid, col) {
+    const p = patients[pid];
+    switch (col) {
+      case 'id': return pid;
+      case 'name': return p.name;
+      case 'risk': return { High: 0, Medium: 1, Low: 2 }[p.risk_level];
+      case 'infection': return p.active_infection ? 1 : 0;
+      case 'readings': return p.readingCount;
+      case 'baselineCr': return p.firstCr;
+      case 'latestCr': return p.lastCr;
+      default: return 0;
+    }
+  }
+
+  function renderTable() {
+    var pids = Object.keys(patients);
+    var filter = filterText.toLowerCase().trim();
+
+    if (filter) {
+      pids = pids.filter(function(pid) {
+        return pid.toLowerCase().indexOf(filter) !== -1 || patients[pid].name.toLowerCase().indexOf(filter) !== -1;
+      });
+    }
+
+    if (filterRisk !== 'All') {
+      pids = pids.filter(function(pid) { return patients[pid].risk_level === filterRisk; });
+    }
+
+    if (filterInfection !== 'All') {
+      pids = pids.filter(function(pid) {
+        return filterInfection === 'Yes' ? patients[pid].active_infection : !patients[pid].active_infection;
+      });
+    }
+
+    if (filterAnomaly !== 'All') {
+      pids = pids.filter(function(pid) {
+        if (filterAnomaly === 'none') return !patients[pid].anomaly;
+        return patients[pid].anomaly === filterAnomaly;
+      });
+    }
+
+    var dir = sortDirection === 'asc' ? 1 : -1;
+    pids.sort(function(a, b) {
+      var va = getSortValue(a, sortColumn);
+      var vb = getSortValue(b, sortColumn);
+      if (typeof va === 'string') {
+        return va.localeCompare(vb) * dir;
+      }
+      return (va - vb) * dir;
+    });
+
+    tableBody.innerHTML = '';
+    pids.forEach(function(pid) {
+      var p = patients[pid];
+      var tr = document.createElement('tr');
+      tr.className = 'patient-row' + (pid === selectedPatientId ? ' selected' : '');
+      tr.dataset.pid = pid;
+      tr.innerHTML =
+        '<td><span style="font-weight:600;">' + pid + '</span></td>' +
+        '<td>' + p.name + '</td>' +
+        '<td><span class="badge-risk ' + p.risk_level.toLowerCase() + '">' + p.risk_level + '</span></td>' +
+        '<td>' +
+  '<span class="badge-infection ' + (p.active_infection ? 'positive' : 'negative') + '">' + (p.active_infection ? 'Active' : 'None') + '</span>' +
+  (p.anomaly ? '<br><span class="badge-anomaly ' + (p.anomaly.indexOf('Dialysis') !== -1 ? 'dialysis' : 'esrd') + '">' + p.anomaly + '</span>' : '') +
+'</td>' +
+        '<td>' + p.readingCount + '</td>' +
+        '<td style="font-weight:600;color:#8a9ab0;">' + p.firstCr.toFixed() + '</td>' +
+        '<td style="font-weight:600;">' + p.lastCr.toFixed() + '</td>';
+      tr.addEventListener('click', function() {
+        selectPatient(pid);
+        openModal(pid);
+      });
+      tableBody.appendChild(tr);
+    });
+
+    patientCount.textContent = pids.length + ' patients';
+
+    document.querySelectorAll('.sortable').forEach(function(th) {
+      var arrow = th.querySelector('.sort-arrow');
+      if (!arrow) return;
+      if (th.dataset.sort === sortColumn) {
+        arrow.textContent = sortDirection === 'asc' ? ' ^' : ' v';
+        arrow.className = 'sort-arrow active';
+      } else {
+        arrow.textContent = '';
+        arrow.className = 'sort-arrow';
+      }
+    });
+  }
+
+  // ============================================================
+  // 3. SELECT PATIENT
+  // ============================================================
+  function selectPatient(pid) {
+    selectedPatientId = pid;
+    const p = patients[pid];
+
+    document.querySelectorAll('.patient-row').forEach(r => r.classList.toggle('selected', r.dataset.pid === pid));
+
+    displayPID.textContent = pid;
+    displayBaseline.textContent = p.firstCr.toFixed() + ' mg/dL';
+
+    if (p.active_infection) {
+      displayInfection.textContent = 'Active Infection';
+      displayInfection.className = 'badge-infection positive';
+    } else {
+      displayInfection.textContent = 'No Active Infection';
+      displayInfection.className = 'badge-infection negative';
+    }
+
+    if (p.anomaly) {
+      displayAnomaly.innerHTML = '<span class="badge-anomaly ' + (p.anomaly.indexOf('Dialysis') !== -1 ? 'dialysis' : 'esrd') + '">' + p.anomaly + '</span>';
+    } else {
+      displayAnomaly.innerHTML = '';
+    }
+
+    const bannerConfig = {
+      High: { cls: 'high', icon: '[!]', title: 'KDIGO Stage 1 Criteria Met -- Immediate Attention Required', sub: `Max 48h Cr rise of ${p.delta.toFixed()} mg/dL. Consider nephrology consultation.` },
+      Medium: { cls: 'medium', icon: '[~]', title: 'Elevated Risk -- Monitor Closely', sub: `Max 48h Cr rise of ${p.delta.toFixed()} mg/dL with possible infection. Close monitoring advised.` },
+      Low: { cls: 'low', icon: '[OK]', title: 'Patient Stable -- No AKI Criteria Met', sub: `Max 48h Cr change of ${p.delta.toFixed()} mg/dL. No clinical intervention required.` }
+    };
+    const cfg = bannerConfig[p.risk_level] || bannerConfig.Low;
+    alertBanner.className = 'alert-banner ' + cfg.cls;
+    alertBanner.innerHTML = '<span class="alert-icon">' + cfg.icon + '</span><div>' + cfg.title + '<span class="alert-sub">' + cfg.sub + '</span></div>';
+
+    var badge = $('abnormalBaselineBadge');
+    if (p.firstCr > 1.3) { badge.style.display = 'block'; }
+    else { badge.style.display = 'none'; }
+  }
+
+  // ============================================================
+  // 4. MODAL CHART
+  // ============================================================
+  function openModal(pid) {
+    currentPid = pid;
+    showFullGraph = false;
+    try {
+      var p = patients[pid];
+      if (!p) { console.error('Patient not found:', pid); return; }
+
+      modalPatientTitle.textContent = p.name + ' (' + pid + ')';
+
+      var bannerConfig = {
+        High: { cls: 'high', icon: '[!]', title: 'KDIGO Stage 1 Criteria Met -- Immediate Attention Required', sub: 'Max 48h Cr rise of ' + p.delta.toFixed() + ' mg/dL. Consider nephrology consultation.' },
+        Medium: { cls: 'medium', icon: '[~]', title: 'Elevated Risk -- Monitor Closely', sub: 'Max 48h Cr rise of ' + p.delta.toFixed() + ' mg/dL with possible infection. Close monitoring advised.' },
+        Low: { cls: 'low', icon: '[OK]', title: 'Patient Stable -- No AKI Criteria Met', sub: 'Max 48h Cr change of ' + p.delta.toFixed() + ' mg/dL. No clinical intervention required.' }
+      };
+      var cfg = bannerConfig[p.risk_level] || bannerConfig.Low;
+      modalAlertBanner.className = 'alert-banner ' + cfg.cls;
+      modalAlertBanner.innerHTML = '<span class="alert-icon">' + cfg.icon + '</span><div>' + cfg.title + '<span class="alert-sub">' + cfg.sub + '</span></div>';
+
+      modalPID.textContent = pid;
+      modalBaseline.textContent = (p.firstCr !== undefined && isFinite(p.firstCr) ? p.firstCr.toFixed() : '--') + ' mg/dL';
+
+      if (p.active_infection) {
+        modalInfection.textContent = 'Active Infection';
+        modalInfection.className = 'badge-infection positive';
+      } else {
+        modalInfection.textContent = 'No Active Infection';
+        modalInfection.className = 'badge-infection negative';
+      }
+
+      if (p.anomaly) {
+        modalAnomaly.innerHTML = '<span class="badge-anomaly ' + (p.anomaly.indexOf('Dialysis') !== -1 ? 'dialysis' : 'esrd') + '">' + p.anomaly + '</span>';
+      } else {
+        modalAnomaly.innerHTML = '';
+      }
+
+      loadPatientDetail(pid);
+    } catch (e) {
+      console.error('Error opening modal for', pid, e);
+    }
+
+    var modal = new bootstrap.Modal(document.getElementById('patientModal'));
+    modal.show();
+  }
+
+  function loadPatientDetail(pid) {
+    var p = patients[pid];
+    if (p.timeline) {
+      renderModalChart(p.timeline, p.pointRisks);
+      renderDataSummary(p, p.timeline, p.pointRisks);
+      updateDownsampleInfo(p);
+      return;
+    }
+    fetch('/api/patients/' + pid)
+      .then(function(r) { return r.json(); })
+      .then(function(detail) {
+        Object.assign(p, detail);
+        renderModalChart(p.timeline, p.pointRisks);
+        renderDataSummary(p, p.timeline, p.pointRisks);
+        updateDownsampleInfo(p);
+      })
+      .catch(function(e) {
+        console.error('Failed to load patient detail:', e);
+      });
+  }
+
+  function updateDownsampleInfo(p) {
+    var bar = $('downsampleBar');
+    var text = $('downsampleText');
+    var toggle = $('downsampleToggle');
+    if (p.isDownsampled) {
+      var total = p.fullReadingCount || 0;
+      var shown = p.timeline ? p.timeline.length : 0;
+      text.textContent = showFullGraph
+        ? 'Showing all ' + total + ' readings'
+        : 'Chart shows ' + shown + ' of ' + total + ' readings';
+      toggle.textContent = showFullGraph ? 'View Sampled' : 'View Full Graph';
+      bar.style.display = 'flex';
+    } else {
+      bar.style.display = 'none';
+    }
+  }
+
+  function toggleGraphView() {
+    var p = patients[currentPid];
+    if (!p || !p.isDownsampled) return;
+    showFullGraph = !showFullGraph;
+    if (showFullGraph) {
+      renderModalChart(p.allTimeline, p.allPointRisks);
+      renderDataSummary(p, p.allTimeline, p.allPointRisks);
+    } else {
+      renderModalChart(p.timeline, p.pointRisks);
+      renderDataSummary(p, p.timeline, p.pointRisks);
+    }
+    updateDownsampleInfo(p);
+  }
+
+  function renderModalChart(timeline, pointRisks) {
+    if (modalChartInstance) {
+      modalChartInstance.destroy();
+      modalChartInstance = null;
+    }
+
+    var colors = { High: '#ef5350', Medium: '#ffa726', Low: '#66bb6a' };
+    var defaultColor = '#4fc3f7';
+
+    var pointColors = pointRisks.map(function(r) { return colors[r] || defaultColor; });
+
+    try {
+      modalChartInstance = new Chart(modalCanvas, {
+        type: 'line',
+        data: {
+          labels: timeline.map(function(d) {
+            var dt = d.date;
+            if (!dt) return '--';
+            var parsed = new Date(dt);
+            if (isNaN(parsed.getTime())) return '--';
+            return (parsed.getMonth() + 1) + '/' + parsed.getDate();
+          }),
+          datasets: [{
+            label: 'Creatinine (mg/dL)',
+            data: timeline.map(function(d) { return d.creatinine; }),
+            borderColor: defaultColor,
+            backgroundColor: defaultColor + '20',
+            borderWidth: .5,
+            segment: {
+              borderColor: function(ctx) {
+                return colors[pointRisks[ctx.p1DataIndex]] || defaultColor;
+              },
+              backgroundColor: function(ctx) {
+                return (colors[pointRisks[ctx.p1DataIndex]] || defaultColor) + '20';
+              }
+            },
+            pointBackgroundColor: pointColors,
+            pointBorderColor: '#0a0f1a',
+            pointBorderWidth: 1.5,
+            pointRadius: 4,
+            pointHoverRadius: 6,
+            tension: 0.3,
+            fill: true
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            annotation: {
+              annotations: {
+                normalRange: {
+                  type: 'box',
+                  yMin: 0.7,
+                  yMax: 1.3,
+                  backgroundColor: 'rgba(79, 195, 247, 0.05)',
+                  borderColor: 'rgba(79, 195, 247, 0.2)',
+                  borderWidth: 1,
+                  drawTime: 'beforeDatasetsDraw',
+                  label: {
+                    display: true,
+                    content: 'Normal Range',
+                    position: { x: 'start', y: 'start' },
+                    backgroundColor: 'rgba(79, 195, 247, 0.08)',
+                    color: '#6a7fa0',
+                    font: { size: 9 }
+                  }
+                }
+              }
+            }
+          },
+          scales: {
+            x: { ticks: { color: '#6a7fa0', font: { size: 10 } }, grid: { color: '#1a2740' } },
+            y: { beginAtZero: false, ticks: { color: '#6a7fa0', font: { size: 10 } }, grid: { color: '#1a2740' } }
+          }
+        }
+      });
+    } catch (e) {
+      console.error('Chart render error:', e);
+    }
+  }
+
+  // ============================================================
+  // 5. DATA SUMMARY TEXT
+  // ============================================================
+  function renderDataSummary(p, optTimeline, optPointRisks) {
+    var tl = optTimeline || p.timeline;
+    var pr = optPointRisks || p.pointRisks;
+    var lines = [];
+    lines.push('Patient: ' + (p.name || '--'));
+    var ratio = (p.lastCr != null && p.firstCr != null && p.firstCr !== 0) ? (p.lastCr / p.firstCr).toFixed() : '--';
+    lines.push('Risk Level: ' + (p.risk_level || '--') + ' (48h delta: ' + (p.delta != null ? p.delta.toFixed() : '--') + ', ratio vs baseline: ' + ratio + 'x)');
+    lines.push('Readings: ' + (p.readingCount || 0) + ' (chart shows ' + (tl ? tl.length : 0) + ')');
+    lines.push('Baseline: ' + (p.firstCr != null ? p.firstCr.toFixed() : '--') + ' mg/dL');
+    lines.push('Current:  ' + (p.lastCr != null ? p.lastCr.toFixed() : '--') + ' mg/dL');
+    lines.push('Infection: ' + (p.active_infection ? 'Active' : 'None'));
+    lines.push('');
+    lines.push(' #  Date        Cr    Risk  Criterion');
+    lines.push('--  ----------  ----  ----  ---------');
+
+    if (tl && pr) {
+      tl.forEach(function(pt, i) {
+        var dt = pt.date;
+        var dateStr = '--';
+        if (dt) {
+          var parsed = new Date(dt);
+          if (isFinite(parsed.getTime())) {
+            dateStr = (parsed.getMonth() + 1).toString().padStart(2, '0') + '/' +
+                      parsed.getDate().toString().padStart(2, '0') + ' ' +
+                      parsed.getHours().toString().padStart(2, '0') + ':' +
+                      parsed.getMinutes().toString().padStart(2, '0');
+          }
+        }
+
+        var riskStr = pr[i] || 'Low';
+        while (riskStr.length < 4) riskStr += ' ';
+
+        var criterion;
+        if (riskStr.trim() === 'High') criterion = 'elevated';
+        else if (riskStr.trim() === 'Medium') criterion = 'watch';
+        else criterion = '--';
+
+        var crVal = (pt.creatinine != null && isFinite(pt.creatinine)) ? pt.creatinine.toFixed() : ' --';
+
+        lines.push(
+          (i + 1).toString().padStart(2, ' ') + '  ' +
+          dateStr + '  ' +
+          crVal.padStart(4) + '  ' +
+          riskStr + '  ' +
+          criterion + ' '.repeat(Math.max(0, 7 - criterion.length))
+        );
+      });
+    }
+
+    modalDataSummary.value = lines.join('\r\n');
+    modalDataSummary.scrollTop = 0;
+  }
+
+  // ============================================================
+  // 6. PREDICTOR
+  // ============================================================
+  function calculateKDIGO() {
+    const baseline = parseFloat(inputBaseline.value);
+    const current = parseFloat(inputCurrent.value);
+    const urine = parseFloat(inputUrine.value);
+    const sepsis = inputSepsis.checked;
+
+    const hasCr = !isNaN(baseline) && !isNaN(current);
+    const hasUrine = !isNaN(urine);
+
+    if (!hasCr && !hasUrine) {
+      predictorResult.style.display = 'none';
+      return;
+    }
+
+    const delta = hasCr ? current - baseline : 0;
+    let risk = 'Low';
+    let explanation = '';
+
+    if ((hasCr && delta >= 0.3) || (hasUrine && urine < 0.5)) {
+      risk = 'High';
+      const reasons = [];
+      if (hasCr && delta >= 0.3) reasons.push('Cr rise ' + delta.toFixed() + ' mg/dL (>= 0.3)');
+      if (hasUrine && urine < 0.5) reasons.push('Urine ' + urine.toFixed(1) + ' mL/kg/hr (< 0.5)');
+      explanation = 'HIGH RISK: ' + reasons.join('; ') + '. KDIGO Stage 1 criteria met.';
+    } else if ((hasCr && delta >= 0.15 && sepsis) || (hasUrine && urine < 0.8)) {
+      risk = 'Medium';
+      const reasons = [];
+      if (hasCr && delta >= 0.15 && sepsis) reasons.push('Cr rise ' + delta.toFixed() + ' with sepsis');
+      if (hasUrine && urine < 0.8) reasons.push('Urine ' + urine.toFixed(1) + ' mL/kg/hr (< 0.8)');
+      explanation = 'MEDIUM RISK: ' + reasons.join('; ') + '. Close monitoring advised.';
+    } else {
+      risk = 'Low';
+      explanation = 'LOW RISK: No KDIGO criteria met. Patient appears stable.';
+      if (hasCr) explanation += ' (DCr = ' + delta.toFixed() + ')';
+    }
+
+    predictorResult.className = 'predictor-result ' + risk.toLowerCase();
+    predictorLabel.textContent = risk === 'High' ? '[!] HIGH RISK' : risk === 'Medium' ? '[~] MEDIUM RISK' : '[OK] LOW RISK';
+    predictorExplanation.textContent = explanation;
+    predictorResult.style.display = 'block';
+  }
+
+  [inputBaseline, inputCurrent, inputUrine, inputSepsis].forEach(el => {
+    el.addEventListener('input', calculateKDIGO);
+    el.addEventListener('change', calculateKDIGO);
+  });
+
+  // ============================================================
+  // 7. CLOCK
+  // ============================================================
+  function updateClock() {
+    const now = new Date();
+    $('clockDisplay').textContent = now.toLocaleString('en-US', {
+      weekday: 'short', month: 'short', day: 'numeric',
+      hour: '2-digit', minute: '2-digit', second: '2-digit',
+      hour12: false
+    });
+  }
+  setInterval(updateClock, 1000);
+  updateClock();
+
+  // ============================================================
+  // 8. INIT -- Fetch from Flask API then bootstrap app
+  // ============================================================
+  document.addEventListener('DOMContentLoaded', function() {
+    inputBaseline.value = '1.0';
+    inputCurrent.value = '1.3';
+    inputUrine.value = '0.6';
+    calculateKDIGO();
+
+    fetch('/api/patients')
+      .then(function(r) { return r.json(); })
+      .then(function(summaries) {
+        patients = {};
+        summaries.forEach(function(s) {
+          patients[s.pid] = s;
+        });
+        var pids = Object.keys(patients);
+        if (pids.length === 0) {
+          $('patientCount').textContent = 'No patients found';
+          return;
+        }
+        renderTable();
+        selectPatient(pids[0]);
+      })
+      .catch(function(e) {
+        $('patientCount').textContent = 'Failed to load patient data';
+        console.error('Fetch error:', e);
+      });
+
+    document.querySelectorAll('.sortable').forEach(function(th) {
+      th.addEventListener('click', function() {
+        var col = th.dataset.sort;
+        if (sortColumn === col) {
+          sortDirection = sortDirection === 'asc' ? 'desc' : 'asc';
+        } else {
+          sortColumn = col;
+          sortDirection = 'asc';
+        }
+        renderTable();
+      });
+    });
+
+    filterInput.addEventListener('input', function() {
+      filterText = filterInput.value;
+      renderTable();
+    });
+
+    document.querySelectorAll('.filter-chip').forEach(function(btn) {
+      btn.addEventListener('click', function() {
+        var filterType = btn.dataset.filter;
+        var value = btn.dataset.value;
+
+        document.querySelectorAll('.filter-chip[data-filter="' + filterType + '"]').forEach(function(b) {
+          b.classList.remove('active');
+        });
+        btn.classList.add('active');
+
+        if (filterType === 'risk') filterRisk = value;
+        else if (filterType === 'infection') filterInfection = value;
+        else if (filterType === 'anomaly') filterAnomaly = value;
+
+        renderTable();
+      });
+    });
+
+    document.getElementById('patientModal').addEventListener('hidden.bs.modal', function() {
+      if (modalChartInstance) {
+        modalChartInstance.destroy();
+        modalChartInstance = null;
+      }
+    });
+  });
+
+  // ============================================================
+  // 9. DATA INGEST
+  // ============================================================
+  var lookupRequestId = 0;
+
+  function handleCsvUpload() {
+    var fileInput = document.getElementById('csvFileInput');
+    var status = document.getElementById('csvStatus');
+    var file = fileInput.files[0];
+    if (!file) {
+      status.style.display = 'block';
+      status.className = 'ingest-status error';
+      status.textContent = 'Please select a CSV file.';
+      return;
+    }
+    var formData = new FormData();
+    formData.append('file', file);
+    status.style.display = 'block';
+    status.className = 'ingest-status';
+    status.textContent = 'Uploading...';
+    fetch('/api/data/ingest', { method: 'POST', body: formData })
+      .then(function(r) { return r.json(); })
+      .then(function(data) {
+        if (data.status === 'success') {
+          status.className = 'ingest-status success';
+          status.textContent = data.message;
+          setTimeout(function() {
+            refreshPatientData();
+          }, 1000);
+        } else {
+          status.className = 'ingest-status error';
+          status.textContent = data.error || 'Upload failed.';
+        }
+      })
+      .catch(function() {
+        status.className = 'ingest-status error';
+        status.textContent = 'Network error. Please try again.';
+      });
+  }
+
+  function lookupPatientInfo() {
+    var subjectId = document.getElementById('manualSubjectId').value;
+    lookupRequestId++;
+    var myId = lookupRequestId;
+    if (!subjectId) {
+      clearAutoFields();
+      return;
+    }
+    fetch('/api/patient-info/' + parseInt(subjectId, 10))
+      .then(function(r) {
+        if (myId !== lookupRequestId) return null;
+        if (r.status === 404) {
+          clearAutoFields();
+          enableAutoFields();
+          return null;
+        }
+        return r.json();
+      })
+      .then(function(data) {
+        if (!data || myId !== lookupRequestId) return;
+        document.getElementById('manualSourceTable').value = data.source_table || '';
+        document.getElementById('manualHadmId').value = data.hadm_id || '';
+        document.getElementById('manualIcuStayId').value = data.icustay_id || '';
+        document.getElementById('manualItemId').value = data.itemid || '';
+        document.getElementById('manualAdditionalInfo').value = data.additional_info || '';
+        document.getElementById('manualHasEsrd').checked = data.has_esrd;
+        document.getElementById('manualHadDialysis').checked = data.had_dialysis;
+        document.getElementById('manualHadSurgery').checked = data.had_surgery;
+        disableAutoFields();
+      })
+      .catch(function() {
+        if (myId === lookupRequestId) {
+          clearAutoFields();
+          enableAutoFields();
+        }
+      });
+  }
+
+  function clearAutoFields() {
+    ['manualSourceTable','manualHadmId','manualIcuStayId','manualItemId','manualAdditionalInfo'].forEach(function(id) {
+      var el = document.getElementById(id);
+      el.value = '';
+      el.placeholder = '';
+    });
+    ['manualHasEsrd','manualHadDialysis','manualHadSurgery'].forEach(function(id) {
+      document.getElementById(id).checked = false;
+    });
+  }
+
+  function disableAutoFields() {
+    ['manualSourceTable','manualHadmId','manualIcuStayId','manualItemId','manualAdditionalInfo'].forEach(function(id) {
+      var el = document.getElementById(id);
+      el.setAttribute('readonly', '');
+      el.placeholder = 'Auto-filled';
+    });
+    ['manualHasEsrd','manualHadDialysis','manualHadSurgery'].forEach(function(id) {
+      document.getElementById(id).setAttribute('disabled', '');
+    });
+  }
+
+  function enableAutoFields() {
+    ['manualSourceTable','manualHadmId','manualIcuStayId','manualItemId','manualAdditionalInfo'].forEach(function(id) {
+      var el = document.getElementById(id);
+      el.removeAttribute('readonly');
+      el.placeholder = '';
+    });
+    ['manualHasEsrd','manualHadDialysis','manualHadSurgery'].forEach(function(id) {
+      document.getElementById(id).removeAttribute('disabled');
+    });
+  }
+
+  function handleManualEntry() {
+    var subjectId = document.getElementById('manualSubjectId').value;
+    var dateVal = document.getElementById('manualDate').value;
+    var timeVal = document.getElementById('manualTime').value;
+    var valuenum = document.getElementById('manualValuenum').value;
+    var statusElement = document.getElementById('manualStatus');
+    if (!subjectId || !dateVal || !timeVal || !valuenum) {
+      statusElement.style.display = 'block';
+      statusElement.className = 'ingest-status error';
+      statusElement.textContent = 'Subject ID, Date, Time, and Creatinine Value are required.';
+      return;
+    }
+    var payload = {
+      SUBJECT_ID: parseInt(subjectId, 10),
+      SOURCE_TABLE: document.getElementById('manualSourceTable').value || null,
+      HADM_ID: document.getElementById('manualHadmId').value ? parseInt(document.getElementById('manualHadmId').value, 10) : null,
+      ICUSTAY_ID: document.getElementById('manualIcuStayId').value ? parseInt(document.getElementById('manualIcuStayId').value, 10) : null,
+      ITEMID: document.getElementById('manualItemId').value ? parseInt(document.getElementById('manualItemId').value, 10) : null,
+      CHARTTIME: dateVal + ' ' + timeVal + ':00',
+      VALUENUM: parseFloat(valuenum),
+      ADDITIONAL_INFO: document.getElementById('manualAdditionalInfo').value || null,
+      HAS_ESRD: document.getElementById('manualHasEsrd').checked ? 1 : 0,
+      HAD_DIALYSIS: document.getElementById('manualHadDialysis').checked ? 1 : 0,
+      HAD_SURGERY: document.getElementById('manualHadSurgery').checked ? 1 : 0,
+    };
+    statusElement.style.display = 'block';
+    statusElement.className = 'ingest-status';
+    statusElement.textContent = 'Submitting...';
+    fetch('/api/data/ingest', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    })
+      .then(function(r) { return r.json(); })
+      .then(function(data) {
+        if (data.status === 'success') {
+          statusElement.className = 'ingest-status success';
+          statusElement.textContent = data.message;
+          setTimeout(function() {
+            refreshPatientData();
+          }, 1000);
+        } else {
+          statusElement.className = 'ingest-status error';
+          statusElement.textContent = data.error || 'Submission failed.';
+        }
+      })
+      .catch(function() {
+        statusElement.className = 'ingest-status error';
+        statusElement.textContent = 'Network error. Please try again.';
+      });
+  }
+
+  function refreshPatientData() {
+    fetch('/api/patients/summary')
+      .then(function(r) { return r.json(); })
+      .then(function(summaries) {
+        patients = {};
+        summaries.forEach(function(s) {
+          patients[s.pid] = s;
+        });
+        var pids = Object.keys(patients);
+        if (pids.length === 0) {
+          document.getElementById('patientCount').textContent = 'No patients found';
+          return;
+        }
+        renderTable();
+        selectPatient(pids[0]);
+      })
+      .catch(function(e) {
+        console.error('Refresh failed:', e);
+      });
+  }
+</script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

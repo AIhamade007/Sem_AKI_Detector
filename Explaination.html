@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Clinical Rationale - AKI Prediction Engine</title>
+    </head>
+<body>
+
+    <div class="clinical-rationale-container">
+        
+        <header>
+            <h1>Understanding the AKI Prediction Engine</h1>
+            <p class="lead-text">Welcome to the Clinical Rationale guide. This software is designed as an Early Warning System for Acute Kidney Injury (AKI) in the ICU. To trust the system, it is important to understand exactly what it monitors, what it ignores, and the medical logic behind its alerts.</p>
+        </header>
+
+        <section class="rationale-section">
+            <h2>1. What the System DOES</h2>
+            <ul>
+                <li><strong>Monitors for Sudden Crises:</strong> The system is built strictly to detect <em>Acute</em> Kidney Injury. "Acute" means sudden, severe, and fast-moving. It acts as a smoke alarm for the kidneys, warning clinical staff when a patient is rapidly losing kidney function today.</li>
+                <li><strong>Thinks in 48-Hour Windows:</strong> Rather than just comparing a patient's first lab result to their last, the engine continuously scans a rolling 48-hour window. It looks for sudden spikes in Creatinine (a blood waste product) or sudden drops in Urine Output that happen within that specific timeframe.</li>
+                <li><strong>Connects the Dots:</strong> The system does not just look at the kidneys in isolation. It actively scans microbiology lab results to see if the patient has a severe active infection (Sepsis) happening at the exact same time as their kidney distress.</li>
+            </ul>
+        </section>
+
+        <section class="rationale-section">
+            <h2>2. What the System DOES NOT Do</h2>
+            <ul>
+                <li><strong>It does NOT diagnose Chronic Kidney Disease (CKD):</strong> If a patient has had failing kidneys for 10 years, this software is not designed to flag them. It is looking for sudden emergencies, not long-term illnesses.</li>
+                <li><strong>It does NOT panic over high (but stable) numbers:</strong> A very high lab value will not trigger an alarm if that value is normal for that specific patient.</li>
+                <li><strong>It does NOT replace medical judgment:</strong> This is a Clinical Decision Support (CDS) tool. It highlights high-risk patients to prevent alert fatigue, but the final diagnosis and treatment plan always remain with the physician.</li>
+            </ul>
+        </section>
+
+        <section class="rationale-section">
+            <h2>3. Key Medical Nuances (How the Engine Thinks)</h2>
+            
+            <article class="nuance-block">
+                <h3>The "Cliff" vs. The "Canyon" (Why a baseline of 1.0 vs. 8.0 matters)</h3>
+                <p>Normal creatinine is usually around 1.0. If a healthy patient's creatinine suddenly jumps from 1.0 to 2.5 in two days, they are "falling off a cliff." Their body is in shock, toxins are building up rapidly, and they are in immediate danger. Our system flags this as <strong>HIGH RISK</strong>.</p>
+                <p>However, some patients have long-term chronic kidney failure. Their creatinine might have slowly climbed to 8.0 over the course of 15 years. They are "living at the bottom of the canyon." Their body has adapted to this state. If they enter the ICU with an 8.0, and it stays at an 8.0 for 48 hours, they are not actively falling; they are stable. Our system correctly flags this as <strong>LOW RISK</strong> for an <em>acute</em> (sudden) injury, preventing false alarms.</p>
+            </article>
+
+            <article class="nuance-block">
+                <h3>The Sepsis Multiplier (Why infections matter)</h3>
+                <p>Severe infections (Sepsis) are the leading cause of kidney failure in the ICU. When a patient goes into septic shock, their blood vessels dilate, their blood pressure plummets, and the kidneys starve for oxygen.</p>
+                <p>Because of this, the engine treats an active infection as a "Risk Multiplier." If a stable patient has a tiny, almost unnoticeable bump in their creatinine, the system might normally ignore it. But if that same tiny bump happens while they have a positive bacterial culture, the system knows they are incredibly vulnerable and instantly upgrades them to an <strong>Early Warning (Medium Risk)</strong> to get ahead of the crash.</p>
+            </article>
+
+            <article class="nuance-block">
+                <h3>Fluids vs. Blood (Why we track urine output)</h3>
+                <p>Creatinine is measured via blood draws, which usually only happen once a day in the ICU. Waiting for a blood test can mean catching the kidney failure 12 hours too late.</p>
+                <p>To bridge this gap, the system continuously monitors hourly Urine Output. The kidneys' primary job is making urine. If urine output drops dangerously low (less than 0.5 ml/kg/hr) for 6 consecutive hours, the kidneys are already suffocating—even if the blood tests still look perfectly normal. The system will flag this immediately, beating the blood labs to the punch.</p>
+            </article>
+        </section>
+
+    </div>
+
+</body>
+</html>
