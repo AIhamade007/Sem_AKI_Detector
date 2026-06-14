@@ -286,6 +286,96 @@ body {
   background: rgba(0,0,0,0.7);
 }
 
+/* ── Patient detail modal: section label ── */
+.modal-section-label {
+  font-size: 0.65rem;
+  text-transform: uppercase;
+  letter-spacing: 1.2px;
+  color: #5a6f90;
+  margin-bottom: 8px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid #1a2740;
+}
+
+/* ── Patient Summary 2×3 grid ── */
+.patient-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 14px 20px;
+}
+.summary-item .summary-label {
+  font-size: 0.65rem;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: #5a6f90;
+  margin-bottom: 4px;
+}
+.summary-item .summary-value {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: #d0d8e8;
+}
+
+/* ── AKI Status card ── */
+.aki-status-card {
+  background: #0d1422;
+  border: 1px solid #1a2740;
+  border-radius: 8px;
+  padding: 14px 16px;
+  margin-bottom: 16px;
+}
+.aki-status-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+.aki-risk-badge {
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  padding: 4px 14px;
+  border-radius: 20px;
+}
+.aki-risk-badge.high   { background: #2a1015; color: #ef5350; border: 1px solid #ef5350; }
+.aki-risk-badge.medium { background: #2a2010; color: #ffa726; border: 1px solid #ffa726; }
+.aki-risk-badge.low    { background: #0f2615; color: #66bb6a; border: 1px solid #66bb6a; }
+.aki-kdigo {
+  font-size: 0.8rem;
+  color: #b0c0d8;
+  padding: 3px 10px;
+  border: 1px solid #2a3a55;
+  border-radius: 14px;
+}
+.aki-trend {
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+.aki-trend.worsening { color: #ef5350; }
+.aki-trend.improving { color: #66bb6a; }
+.aki-trend.stable    { color: #6a7fa0; }
+.aki-narrative {
+  font-size: 0.86rem;
+  color: #b0c0d8;
+  line-height: 1.65;
+}
+
+/* ── Risk flag badges ── */
+.flag-badge {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 14px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+.flag-badge.esrd    { background: #2a1a0a; color: #ffb74d; border: 1px solid #ffb74d; }
+.flag-badge.dialysis { background: #2a1528; color: #ce93d8; border: 1px solid #ce93d8; }
+.flag-badge.surgery  { background: #0e1e2a; color: #80cbc4; border: 1px solid #80cbc4; }
+
 /* chart wrapper */
 .chart-wrapper {
   position: relative;

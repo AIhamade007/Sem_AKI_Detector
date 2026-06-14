@@ -31,7 +31,7 @@ def query_clinical_events(subject_id=None):
     try:
         query = """
             SELECT subject_id, icustay_id, charttime, valuenum,
-                   has_esrd, had_dialysis
+                   has_esrd, had_dialysis, COALESCE(had_surgery, 0)
             FROM clinical_events
             WHERE valuenum IS NOT NULL
         """
@@ -46,7 +46,7 @@ def query_clinical_events(subject_id=None):
         conn.close()
 
     groups = {}
-    for sid, icu, charttime, valuenum, has_esrd, had_dialysis in rows:
+    for sid, icu, charttime, valuenum, has_esrd, had_dialysis, had_surgery in rows:
         key = (sid, icu)
         if key not in groups:
             groups[key] = []
@@ -56,6 +56,7 @@ def query_clinical_events(subject_id=None):
             'icu': icu,
             'esrd': bool(has_esrd),
             'dialysis': bool(had_dialysis),
+            'surgery': bool(had_surgery),
         })
 
     result = []
@@ -103,6 +104,11 @@ def query_clinical_events(subject_id=None):
             'pointRisks': point_risks,
             'anomaly': anomaly,
             'icu': int(icu) if icu is not None else None,
+            'esrd': any(r.get('esrd') for r in readings),
+            'dialysis': any(r.get('dialysis') for r in readings),
+            'surgery': any(r.get('surgery') for r in readings),
+            'first_charttime': readings[0]['t'],
+            'last_charttime': readings[-1]['t'],
         })
 
     return result
@@ -151,6 +157,74 @@ def process_patient(entry):
         chart_timeline = timeline
         chart_risks = full_point_risks
 
+    # ── Clinical enrichment ──
+    first_cr = chart_timeline[0]['creatinine'] if chart_timeline else None
+    last_cr  = chart_timeline[-1]['creatinine'] if chart_timeline else None
+    delta    = entry['delta']
+
+    # ICU timing
+    first_ct = entry.get('first_charttime')
+    last_ct  = entry.get('last_charttime')
+    icu_day  = None
+    if first_ct and last_ct:
+        try:
+            t0 = datetime.fromisoformat(first_ct.replace(' ', 'T'))
+            t1 = datetime.fromisoformat(last_ct.replace(' ', 'T'))
+            icu_day = max(1, int((t1 - t0).total_seconds() / 86400) + 1)
+        except Exception:
+            pass
+
+    # KDIGO stage
+    ratio = (last_cr / first_cr) if first_cr and first_cr > 0 and last_cr else 1.0
+    if last_cr and last_cr >= 4.0 and delta >= 0.5:
+        kdigo_stage = 'Stage 3'
+    elif ratio >= 3.0:
+        kdigo_stage = 'Stage 3'
+    elif ratio >= 2.0:
+        kdigo_stage = 'Stage 2'
+    elif delta >= 0.3 or ratio >= 1.5:
+        kdigo_stage = 'Stage 1'
+    else:
+        kdigo_stage = 'No AKI'
+
+    # Risk trend
+    risk_trend = 'Stable'
+    risk_map = {'High': 2, 'Medium': 1, 'Low': 0}
+    if len(full_point_risks) >= 2:
+        recent = risk_map.get(full_point_risks[-1], 0)
+        prev   = risk_map.get(full_point_risks[-2], 0)
+        if recent > prev:
+            risk_trend = 'Worsening'
+        elif recent < prev:
+            risk_trend = 'Improving'
+
+    # Alert narrative
+    reasons = []
+    if delta >= 0.3 and first_cr and last_cr:
+        reasons.append(
+            f'Creatinine increased from {first_cr:.2f} to {last_cr:.2f} mg/dL '
+            f'(delta {delta:.2f} mg/dL within 48 hours).'
+        )
+    elif delta >= 0.15 and first_cr and last_cr:
+        reasons.append(
+            f'Creatinine rose from {first_cr:.2f} to {last_cr:.2f} mg/dL '
+            f'(delta {delta:.2f} mg/dL), approaching KDIGO threshold.'
+        )
+    elif first_cr and last_cr:
+        reasons.append(
+            f'Creatinine stable at {last_cr:.2f} mg/dL '
+            f'(baseline {first_cr:.2f} mg/dL, delta {delta:.2f} mg/dL).'
+        )
+    if entry.get('f'):
+        reasons.append('Active infection is present.')
+    if entry.get('dialysis'):
+        reasons.append('Patient is on dialysis.')
+    if entry.get('esrd'):
+        reasons.append('End-stage renal disease (ESRD) noted.')
+    if entry.get('surgery'):
+        reasons.append('Recent surgery noted.')
+    alert_reason = ' '.join(reasons) if reasons else 'No specific alert criteria identified.'
+
     return {
         'name': entry['n'],
         'active_infection': entry['f'],
@@ -163,9 +237,18 @@ def process_patient(entry):
         'isDownsampled': len(timeline) > MAX_CHART_POINTS,
         'fullReadingCount': len(timeline),
         'readingCount': entry['c'],
-        'firstCr': chart_timeline[0]['creatinine'],
-        'lastCr': chart_timeline[-1]['creatinine'],
-        'anomaly': entry.get('anomaly')
+        'firstCr': first_cr,
+        'lastCr': last_cr,
+        'anomaly': entry.get('anomaly'),
+        'icu_admit_time': first_ct,
+        'last_update_time': last_ct,
+        'icu_day': icu_day,
+        'kdigo_stage': kdigo_stage,
+        'risk_trend': risk_trend,
+        'alert_reason': alert_reason,
+        'esrd': entry.get('esrd', False),
+        'dialysis': entry.get('dialysis', False),
+        'surgery': entry.get('surgery', False),
     }
 
 

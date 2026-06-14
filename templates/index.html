@@ -420,21 +420,49 @@
       </div>
       <div class="modal-body" style="padding:20px;">
         <div id="modalAlertBanner" class="alert-banner low" style="margin-bottom:16px;"></div>
-        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:1px;margin-bottom:16px;">
-            <div>
-              <div style="font-size:0.68rem;text-transform:uppercase;letter-spacing:1px;color:#5a6f90;margin-bottom:4px;">Patient ID</div>
-              <div style="font-size:1rem;font-weight:600;" id="modalPID">--</div>
-            </div>
-            <div>
-              <div style="font-size:0.68rem;text-transform:uppercase;letter-spacing:1px;color:#5a6f90;margin-bottom:4px;">Baseline Cr</div>
-              <div style="font-size:1rem;font-weight:600;color:#b0c0d8;" id="modalBaseline">--</div>
-            </div>
-            <div>
-              <div style="font-size:0.68rem;text-transform:uppercase;letter-spacing:1px;color:#5a6f90;margin-bottom:4px;">Infection Status</div>
-              <div><span class="badge-infection negative" id="modalInfection">No Active Infection</span></div>
-              <div id="modalAnomaly" style="margin-top:4px;"></div>
-            </div>
+
+        <!-- Patient Summary -->
+        <div class="modal-section-label">Patient Summary</div>
+        <div class="patient-summary-grid" style="margin-bottom:10px;">
+          <div class="summary-item">
+            <div class="summary-label">Patient ID</div>
+            <div class="summary-value" id="modalPID">--</div>
+          </div>
+          <div class="summary-item">
+            <div class="summary-label">Baseline Cr</div>
+            <div class="summary-value" id="modalBaseline">--</div>
+          </div>
+          <div class="summary-item">
+            <div class="summary-label">Infection Status</div>
+            <div><span class="badge-infection negative" id="modalInfection">No Active Infection</span></div>
+            <div id="modalAnomaly" style="display:none;"></div>
+          </div>
+          <div class="summary-item">
+            <div class="summary-label">ICU Admission</div>
+            <div class="summary-value" id="modalIcuAdmit">--</div>
+          </div>
+          <div class="summary-item">
+            <div class="summary-label">ICU Day</div>
+            <div class="summary-value" id="modalIcuDay">--</div>
+          </div>
+          <div class="summary-item">
+            <div class="summary-label">Last Updated</div>
+            <div class="summary-value" id="modalLastUpdate">--</div>
+          </div>
         </div>
+        <div id="modalFlags" style="margin-bottom:16px;display:flex;gap:6px;flex-wrap:wrap;min-height:22px;"></div>
+
+        <!-- AKI Status -->
+        <div class="modal-section-label">AKI Status</div>
+        <div class="aki-status-card">
+          <div class="aki-status-header">
+            <span class="aki-risk-badge low" id="modalAkiRiskBadge">Low Risk</span>
+            <span class="aki-kdigo" id="modalKdigoStage">--</span>
+            <span class="aki-trend stable" id="modalRiskTrend">&#8594; Stable</span>
+          </div>
+          <div class="aki-narrative" id="modalAlertReason">Loading clinical data&#8230;</div>
+        </div>
+
         <div style="font-size:0.68rem;text-transform:uppercase;letter-spacing:1px;color:#5a6f90;margin-bottom:8px;">Creatinine Trend</div>
         <div id="downsampleBar" style="display:none;margin-bottom:8px;padding:6px 10px;background:#1a2740;border-radius:4px;font-size:0.75rem;color:#b0c0d8;align-items:center;justify-content:space-between;">
           <span id="downsampleText"></span>
@@ -665,6 +693,21 @@
         modalAnomaly.innerHTML = '';
       }
 
+      // Seed AKI Status from immediately-available summary data; detail will refine later
+      var riskBadgeEl = $('modalAkiRiskBadge');
+      if (riskBadgeEl) {
+        var rl = p.risk_level || 'Low';
+        riskBadgeEl.className = 'aki-risk-badge ' + rl.toLowerCase();
+        riskBadgeEl.textContent = rl + ' Risk';
+      }
+      var reasonEl = $('modalAlertReason');
+      if (reasonEl) reasonEl.textContent = 'Loading clinical data\u2026';
+      ['modalKdigoStage', 'modalRiskTrend', 'modalIcuAdmit', 'modalIcuDay', 'modalLastUpdate'].forEach(function(id) {
+        var el = $(id); if (el) el.textContent = '--';
+      });
+      var flagsEl = $('modalFlags');
+      if (flagsEl) flagsEl.innerHTML = '';
+
       loadPatientDetail(pid);
     } catch (e) {
       console.error('Error opening modal for', pid, e);
@@ -680,6 +723,7 @@
       renderModalChart(p.timeline, p.pointRisks);
       renderDataSummary(p, p.timeline, p.pointRisks);
       updateDownsampleInfo(p);
+      updateModalPatientDetail(p);
       return;
     }
     fetch('/api/patients/' + pid)
@@ -689,10 +733,92 @@
         renderModalChart(p.timeline, p.pointRisks);
         renderDataSummary(p, p.timeline, p.pointRisks);
         updateDownsampleInfo(p);
+        updateModalPatientDetail(p);
       })
       .catch(function(e) {
         console.error('Failed to load patient detail:', e);
       });
+  }
+
+  // ============================================================
+  // 4b. MODAL PATIENT DETAIL -- async-loaded clinical fields
+  // ============================================================
+  function updateModalPatientDetail(p) {
+    // ICU Admission time
+    var admitEl = $('modalIcuAdmit');
+    if (admitEl) {
+      if (p.icu_admit_time) {
+        try {
+          var da = new Date(p.icu_admit_time.replace(' ', 'T'));
+          admitEl.textContent = isFinite(da.getTime())
+            ? (da.getMonth()+1) + '/' + da.getDate() + '/' + da.getFullYear()
+              + ' ' + da.getHours().toString().padStart(2,'0')
+              + ':' + da.getMinutes().toString().padStart(2,'0')
+            : p.icu_admit_time;
+        } catch(e) { admitEl.textContent = p.icu_admit_time; }
+      } else { admitEl.textContent = '--'; }
+    }
+
+    // Last update time
+    var updateEl = $('modalLastUpdate');
+    if (updateEl) {
+      if (p.last_update_time) {
+        try {
+          var du = new Date(p.last_update_time.replace(' ', 'T'));
+          updateEl.textContent = isFinite(du.getTime())
+            ? (du.getMonth()+1) + '/' + du.getDate()
+              + ' ' + du.getHours().toString().padStart(2,'0')
+              + ':' + du.getMinutes().toString().padStart(2,'0')
+            : p.last_update_time;
+        } catch(e) { updateEl.textContent = p.last_update_time; }
+      } else { updateEl.textContent = '--'; }
+    }
+
+    // ICU Day
+    var icuDayEl = $('modalIcuDay');
+    if (icuDayEl) icuDayEl.textContent = p.icu_day != null ? 'Day\u00a0' + p.icu_day : '--';
+
+    // Risk flags row
+    var flagsEl = $('modalFlags');
+    if (flagsEl) {
+      var badges = [];
+      if (p.esrd)             badges.push('<span class="flag-badge esrd">ESRD</span>');
+      if (p.dialysis)         badges.push('<span class="flag-badge dialysis">Dialysis</span>');
+      if (p.surgery)          badges.push('<span class="flag-badge surgery">Surgery</span>');
+      if (p.active_infection) badges.push('<span class="badge-infection positive" style="font-size:0.7rem;padding:3px 10px;">Active Infection</span>');
+      if (p.anomaly && !p.esrd && !p.dialysis) {
+        var aCls = p.anomaly.indexOf('Dialysis') !== -1 ? 'dialysis' : 'esrd';
+        badges.push('<span class="badge-anomaly ' + aCls + '">' + p.anomaly + '</span>');
+      }
+      flagsEl.innerHTML = badges.length
+        ? badges.join('')
+        : '<span style="font-size:0.78rem;color:#4a5a75;">No special flags</span>';
+    }
+
+    // AKI Risk Badge
+    var riskBadgeEl = $('modalAkiRiskBadge');
+    if (riskBadgeEl) {
+      var risk = p.risk_level || 'Low';
+      riskBadgeEl.className = 'aki-risk-badge ' + risk.toLowerCase();
+      riskBadgeEl.textContent = risk + ' Risk';
+    }
+
+    // KDIGO Stage
+    var kdigoEl = $('modalKdigoStage');
+    if (kdigoEl) kdigoEl.textContent = p.kdigo_stage || '--';
+
+    // Risk Trend
+    var trendEl = $('modalRiskTrend');
+    if (trendEl) {
+      var trend = p.risk_trend || 'Stable';
+      var icon = trend === 'Worsening' ? '\u2191\u00a0' : trend === 'Improving' ? '\u2193\u00a0' : '\u2192\u00a0';
+      trendEl.className = 'aki-trend ' + trend.toLowerCase();
+      trendEl.textContent = icon + trend;
+    }
+
+    // Alert Reason narrative
+    var reasonEl = $('modalAlertReason');
+    if (reasonEl) reasonEl.textContent = p.alert_reason || '--';
   }
 
   function updateDownsampleInfo(p) {
